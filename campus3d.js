@@ -1020,10 +1020,10 @@ for (let i = 0; i < 6; i++) { const g = makeStudent(i % 2 ? "vest" : "varsity");
 [[-10.4, 17.4], [0.8, 17.4], [18.2, 17.6], [7.2, 17.2], [1.6, -9.6], [5.4, -9.4], [-1, -6.6], [9.4, -6.7]].forEach(([x, z], i) => addIdler(x, z, i));
 
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
-/* ---------- 선생님들 (졸업앨범 사진에서 얼굴형·머리·눈·눈썹·입·안경·옷 색을 옮긴 캐릭터, 이름 없음) ---------- */
+/* ---------- 선생님들 (졸업앨범 사진을 한 분씩 보고 얼굴형·머리 모양과 숱·가르마·눈 크기·입·귀걸이·안경테·옷 색을 옮긴 캐릭터, 이름 없음) ---------- */
 // 모양은 데이터/선생님_캐릭터.csv → build.py → TEACHERS. 몇 분은 스탠드에 앉고, 몇 분은 서서 이야기, 나머지는 산책하다 멈춰 둘러보거나 손을 흔든다.
 const TEACH_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const TEACH_SMOOTH = new THREE.MeshLambertMaterial({ vertexColors: true });   // 얼굴(매끈하게)
+const TEACH_SMOOTH = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1f18 });   // 얼굴(매끈하게)
 function mergeColored(parent, meshes, frame) {
   frame.updateMatrixWorld(true); const inv = frame.matrixWorld.clone().invert(), by = { f: [], s: [] }, col = new THREE.Color();
   meshes.forEach(m => { m.updateMatrixWorld(true); const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
@@ -1052,53 +1052,72 @@ function makeTeacherRaw(T) {
     B(.27, .74, .3, T.j, 0, -.35, 0, ag); M(new THREE.IcosahedronGeometry(.16, 1), SKIN, .02 * sd, -.82, .02, ag); return ag; });
   // 머리(목에서 돌아가도록 따로)
   const hg = new THREE.Group(); hg.position.y = NECK; g.add(hg);
-  const C = .7, H = T.hc, LIP = T.lip || "#9a4f48";
+  const C = .7, H = T.hc, HS = T.gr ? "#8d8a86" : H, LIP = T.lip || "#a35a50", ps = T.ps || 1, V = T.v || 2;
   B(.32, .18, .3, SKIN, 0, .02, 0, hg);   // 목
+  const FS = { r: [1, 1, 1], o: [.95, 1.04, .98], q: [1.03, .98, 1], p: [1.1, .98, 1.04], n: [.92, 1.12, .97] }[T.f] || [1, 1, 1];
   const head = M(new THREE.BoxGeometry(1.42, 1.32, 1.3, 5, 5, 5), SKIN, 0, C, 0, hg); head.userData.smooth = true;
   { const p = head.geometry.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(.8), .55);
-      if (T.f === "o" && v.y < 0) v.x *= 1 + v.y * .28;           // 갸름: 턱이 좁아짐
-      if (T.f === "q" && v.y < -.2) v.x *= 1.06;                   // 각진: 턱이 넓음
+      if ((T.f === "o" || T.f === "n") && v.y < 0) v.x *= 1 + v.y * .3;   // 갸름·긴 얼굴: 턱이 좁아짐
+      if (T.f === "q" && v.y < -.2) v.x *= 1.07;                          // 각진: 턱이 넓음
+      if (T.f === "p" && v.y < 0 && v.z > 0) v.x *= 1.05;                  // 통통: 볼살
       p.setXYZ(i, v.x, v.y, v.z); } head.geometry.computeVertexNormals(); }
-  head.scale.set(T.f === "o" ? .95 : 1, T.f === "o" ? 1.05 : 1, 1);
-  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.17, 8, 6), SKIN, sd * .72, C - .04, -.03, hg); e.scale.set(.55, 1, .85); });
-  // 머리카락: 뒤통수 덮개 + 앞머리 + 옆·뒷머리
-  const cap = M(new THREE.IcosahedronGeometry(.84, 2), H, 0, C + .34, -.07, hg); cap.scale.set(1.04, .68, 1.0);
-  if (T.fr === "f") B(1.24, .3, .3, H, 0, C + .45, .5, hg);
-  if (T.fr === "s") { const a = B(.95, .3, .3, H, -.18, C + .5, .5, hg); a.rotation.z = -.28; B(.4, .2, .28, H, .46, C + .58, .48, hg); }
-  if (T.fr === "c") [-1, 1].forEach(sd => { const a = B(.62, .32, .28, H, sd * .34, C + .47, .48, hg); a.rotation.z = sd * .42; });
-  if (T.fr === "u") { const a = B(1.15, .34, .45, H, 0, C + .7, .32, hg); a.rotation.x = -.45; }
-  if (T.h === "s") [-1, 1].forEach(sd => B(.14, .44, .72, H, sd * .7, C + .2, -.12, hg));
-  if (T.h === "b" || T.h === "l") { const drop = T.h === "l" ? 1.35 : .8;
-    [-1, 1].forEach(sd => B(.2, drop, .9, H, sd * .74, C + .4 - drop / 2, -.15, hg));
-    B(1.5, drop + .1, .32, H, 0, C + .4 - drop / 2, -.62, hg);
-    if (T.h === "l") [-1, 1].forEach(sd => B(.22, .5, .22, H, sd * .62, C - .72, .12, hg)); }   // 어깨 앞으로 내려온 머리
-  if (T.h === "t") { [-1, 1].forEach(sd => B(.16, .55, .78, H, sd * .72, C + .15, -.15, hg));
-    M(new THREE.SphereGeometry(.28, 8, 6), H, 0, C + .25, -.78, hg); const pt = M(new THREE.ConeGeometry(.16, .6, 6), H, 0, C - .2, -.86, hg); pt.rotation.x = Math.PI + .25; }
+  head.scale.set(...FS);
+  const W = .72 * FS[0], TOP = C + .62 * FS[1];
+  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.17, 8, 6), SKIN, sd * W, C - .04, -.03, hg); e.scale.set(.55, 1, .85); });
+  // 귀걸이
+  if (T.ear) [-1, 1].forEach(sd => { const x = sd * (W + .02), y = C - .22;
+    if (T.ear === "p") M(new THREE.SphereGeometry(.05, 8, 6), "#f6f3ea", x, y, .02, hg);
+    if (T.ear === "r") { const r = M(new THREE.TorusGeometry(.07, .018, 6, 14), "#d4a94a", x, y - .05, .02, hg); r.rotation.y = Math.PI / 2; }
+    if (T.ear === "d") { B(.02, .2, .02, "#d9d4c8", x, y - .1, .02, hg); M(new THREE.SphereGeometry(.04, 6, 4), "#f1efe8", x, y - .22, .02, hg); } });
+  // 머리카락: 숱(V)에 따라 정수리 높이, 앞머리 종류, 옆·뒷머리 길이
+  const capH = .46 + V * .06, cap = M(new THREE.IcosahedronGeometry(.84, 2), H, 0, C + .4 + V * .03, -.13, hg); cap.scale.set(1.03 * FS[0] + V * .015, capH, .98 + V * .015);
+  const FY = C + .52 * FS[1];
+  if (T.fr === "f") B(1.26 * FS[0], .32, .3, H, 0, FY + .02, .5, hg);
+  if (T.fr === "s") { const a = B(.95, .3 + V * .03, .32, H, -ps * .18, FY + .08, .5, hg); a.rotation.z = -ps * .28; B(.4, .2, .28, H, ps * .46, FY + .16, .47, hg); }
+  if (T.fr === "c") [-1, 1].forEach(sd => { const a = B(.62, .32, .28, H, sd * .34, FY + .05, .48, hg); a.rotation.z = sd * .42; });
+  if (T.fr === "u") { const a = B(1.15, .3 + V * .05, .45, H, ps * .05, FY + .28 + V * .02, .32, hg); a.rotation.x = -.45; a.rotation.z = ps * .06; }
+  if (T.fr === "w") { for (let k = -2; k <= 2; k++) { const s2 = B(.13, .36, .1, H, k * .22 * FS[0], FY - .02, .58, hg); s2.rotation.z = k * .06; } B(1.2 * FS[0], .16, .3, H, 0, FY + .16, .5, hg); }   // 시스루 앞머리
+  if (T.fr === "b") { B(1.42 * FS[0], .44, .4, H, 0, FY + .04, .44, hg); [-1, 1].forEach(sd => B(.22, .6, .9, H, sd * (W + .02), C + .2, -.08, hg)); }   // 숱 많은 바가지 머리
+  if (T.fr === "k") [-1, 1].forEach(sd => { const a = B(.62, .5, .3, H, sd * .38, FY - .04, .46, hg); a.rotation.z = sd * .55; B(.2, .7, .85, H, sd * (W + .02), C + .12, -.12, hg); });   // 가운데 가르마 커튼 머리
+  if (T.fr === "x") B(1.1 * FS[0], .14, .28, H, 0, FY + .26, .44, hg);   // 이마가 넓음
+  if (T.h === "s" && T.fr !== "b" && T.fr !== "k") [-1, 1].forEach(sd => B(.14, .44, .72, HS, sd * (W - .02), C + .2, -.12, hg));
+  if (T.h === "s" && V >= 3 && T.fr !== "b") { const t = M(new THREE.IcosahedronGeometry(.42, 1), H, -ps * .1, TOP + .12, .12, hg); t.scale.set(1.3, .5, 1); }   // 정수리 볼륨
+  if (["b", "m", "l"].includes(T.h)) { const drop = { b: .8, m: 1.05, l: 1.4 }[T.h];
+    [-1, 1].forEach(sd => B(.2 + V * .02, drop, .9, H, sd * (W + .03), C + .4 - drop / 2, -.15, hg));
+    B(1.5 * FS[0] + V * .04, drop + .1, .32, H, 0, C + .4 - drop / 2, -.62, hg);
+    if (T.h === "b" && V >= 3) [-1, 1].forEach(sd => { const c2 = M(new THREE.SphereGeometry(.24, 8, 6), H, sd * (W + .05), C - .3, .05, hg); c2.scale.set(.8, .9, 1.4); });   // 볼륨 단발 끝
+    if (T.h !== "b") [-1, 1].forEach(sd => B(.22, drop * .45, .22, H, sd * (W - .08), C + .38 - drop + .1, .14, hg));   // 어깨 앞으로 내려온 머리
+    if (T.h === "m") [-1, 0, 1].forEach(k => M(new THREE.SphereGeometry(.17, 6, 5), H, k * .5, C + .4 - drop - .02, -.55 + Math.abs(k) * .3, hg)); }   // 끝이 뻗친 중간 머리
+  if (T.h === "t") { [-1, 1].forEach(sd => B(.14, .5, .76, H, sd * (W - .01), C + .17, -.15, hg));
+    M(new THREE.SphereGeometry(.28, 8, 6), H, 0, C + .25, -.78, hg); const pt = M(new THREE.ConeGeometry(.16, .6, 6), H, 0, C - .2, -.86, hg); pt.rotation.x = Math.PI + .25;
+    if (T.fr === "c" || T.fr === "s") [-1, 1].forEach(sd => { const s2 = B(.07, .55, .07, H, sd * (W - .1), C - .08, .4, hg); s2.rotation.z = sd * .1; }); }   // 얼굴 옆 잔머리
   // 얼굴
-  const FZ0 = .64;
-  [-1, 1].forEach(sd => { const x = sd * .29;
-    const br = B(.27, .025 + .022 * T.b, .05, shade(H, -.1), x, C + .3, FZ0 + .03, hg); br.rotation.z = -sd * (T.e === "h" ? .02 : .12);
-    if (T.e === "h") { const a = M(new THREE.TorusGeometry(.09, .026, 4, 10, Math.PI), DARK, x, C + .02, FZ0 + .04, hg); }        // 웃는 눈(반달)
+  const FZ0 = .64 * FS[2], ES = T.es || 1, EX = .29 * FS[0];
+  [-1, 1].forEach(sd => { const x = sd * EX;
+    const br = B(.26, .018 + .018 * T.b, .05, shade(H, -.1), x, C + .34 + (ES - 1) * .1, FZ0 + .02, hg); br.rotation.z = sd * .08;   // 눈썹: 바깥쪽이 살짝 올라감(부드러운 표정)
+    if (T.e === "h") M(new THREE.TorusGeometry(.09 * ES, .026, 4, 10, Math.PI), "#1b1614", x, C + .02, FZ0 + .04, hg);   // 웃는 눈(반달)
     else { const nar = T.e === "n";
-      const w = M(new THREE.SphereGeometry(.13, 10, 8), "#ffffff", x, C + .02, FZ0 - .01, hg); w.scale.set(1.05, nar ? .6 : 1.1, .35);
-      const ir = M(new THREE.SphereGeometry(.085, 10, 8), "#2a1d17", x + sd * -.01, C + .01, FZ0 + .03, hg); ir.scale.set(1, nar ? .7 : 1.1, .45);
-      M(new THREE.SphereGeometry(.026, 6, 4), "#ffffff", x + .03, C + .06, FZ0 + .075, hg);
-      B(.27, .03, .03, DARK, x, C + (nar ? .07 : .12), FZ0 + .05, hg);                                                           // 윗눈꺼풀 선
-      if (T.lip) { const l = B(.07, .025, .03, DARK, x + sd * .14, C + (nar ? .08 : .13), FZ0 + .04, hg); l.rotation.z = sd * .5; } }  // 속눈썹
-    const ch = M(new THREE.SphereGeometry(.13, 8, 6), "#f0aaa0", x * 1.5, C - .2, FZ0 - .05, hg); ch.scale.set(1, .55, .2);
+      const w = M(new THREE.SphereGeometry(.13 * ES, 10, 8), "#ffffff", x, C + .02, FZ0 - .01, hg); w.scale.set(1.05, nar ? .55 : 1.05, .35);
+      const ir = M(new THREE.SphereGeometry(.085 * ES, 10, 8), "#2a1d17", x - sd * .01, C + .01, FZ0 + .03, hg); ir.scale.set(1, nar ? .65 : 1.05, .45);
+      M(new THREE.SphereGeometry(.026 * ES, 6, 4), "#ffffff", x + .03, C + .06, FZ0 + .075, hg);
+      M(new THREE.TorusGeometry(.13 * ES, .02, 4, 12, Math.PI), "#1b1614", x, C + .02, FZ0 + .02, hg).scale.set(1.05, nar ? .55 : 1.05, 1);   // 둥근 윗눈꺼풀 선
+      if (T.lip) { const l = B(.07, .025, .03, "#1b1614", x + sd * .14 * ES, C + (nar ? .07 : .13) * ES, FZ0 + .04, hg); l.rotation.z = sd * .5; } }
+    const ch = M(new THREE.SphereGeometry(T.f === "p" ? .16 : .13, 8, 6), T.lip ? "#f2a69e" : "#efb4a8", x * 1.5, C - .2, FZ0 - .05, hg); ch.scale.set(1, .55, .2);
   });
   { const n = M(new THREE.ConeGeometry(.075, .2, 4), SKIN2, 0, C - .1, FZ0 + .06, hg); n.rotation.x = Math.PI / 2 + .35; n.rotation.y = Math.PI / 4; }   // 코
-  if (T.m === "s") { const m = M(new THREE.TorusGeometry(.11, .03, 4, 12, Math.PI), LIP, 0, C - .25, FZ0 + .02, hg); m.rotation.z = Math.PI; }
-  if (T.m === "o") { M(new THREE.CircleGeometry(.14, 14, Math.PI, Math.PI), "#6b2328", 0, C - .2, FZ0 + .035, hg); B(.22, .05, .02, "#ffffff", 0, C - .225, FZ0 + .045, hg);
-    const tg = M(new THREE.CircleGeometry(.06, 10, Math.PI, Math.PI), "#d9696b", 0, C - .3, FZ0 + .04, hg); }
-  if (T.m === "c") { B(.2, .04, .03, LIP, 0, C - .26, FZ0 + .02, hg); B(.12, .02, .03, shade(LIP, -.15), 0, C - .23, FZ0 + .025, hg); }
-  if (T.g) {   // 안경: 둥근/네모, 테 색
-    [-1, 1].forEach(sd => { const x = sd * .29;
-      if (T.g === "r") M(new THREE.TorusGeometry(.21, .035, 6, 18), T.gc, x, C + .02, FZ0 + .09, hg);
-      else { [[.42, .035, 0, .15], [.42, .035, 0, -.13], [.035, .3, .2, .01], [.035, .3, -.2, .01]].forEach(([w, h, dx, dy]) => B(w, h, .035, T.gc, x + dx, C + .02 + dy, FZ0 + .09, hg)); }
-      B(.035, .035, .72, T.gc, sd * .68, C + .06, FZ0 - .28, hg); });
-    B(.16, .035, .035, T.gc, 0, C + .06, FZ0 + .09, hg);
+  const MY = C - .25 - (T.f === "n" ? .05 : 0);
+  if (T.m === "s") { const m = M(new THREE.TorusGeometry(.11, .03, 4, 12, Math.PI), LIP, 0, MY, FZ0 + .02, hg); m.rotation.z = Math.PI; }
+  if (T.m === "o") { M(new THREE.CircleGeometry(.14, 14, Math.PI, Math.PI), "#6b2328", 0, MY + .05, FZ0 + .035, hg); B(.22, .05, .02, "#ffffff", 0, MY + .025, FZ0 + .045, hg);
+    M(new THREE.CircleGeometry(.06, 10, Math.PI, Math.PI), "#d9696b", 0, MY - .05, FZ0 + .04, hg); }
+  if (T.m === "c") { B(.2, .04, .03, LIP, 0, MY - .01, FZ0 + .02, hg); B(.12, .02, .03, shade(LIP, -.15), 0, MY + .02, FZ0 + .025, hg); }
+  if (T.g) {   // 안경: 둥근/네모, 얇은/두꺼운 테, 테 색
+    const th = T.gt ? .045 : .026, GC = T.gc || "#2a2a2a";
+    [-1, 1].forEach(sd => { const x = sd * EX;
+      if (T.g === "r") M(new THREE.TorusGeometry(.19, th, 6, 20), GC, x, C + .02, FZ0 + .09, hg);
+      else [[.44, th, 0, .15], [.44, th, 0, -.13], [th, .3, .21, .01], [th, .3, -.21, .01]].forEach(([w, h, dx, dy]) => B(w, h, .035, GC, x + dx, C + .02 + dy, FZ0 + .09, hg));
+      B(.035, .035, .72, GC, sd * (W - .04), C + .06, FZ0 - .28, hg); });
+    B(.16, .035, .035, GC, 0, C + .06, FZ0 + .09, hg);
   }
   return { g, legs, arms, hg };
 }
