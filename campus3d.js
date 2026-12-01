@@ -1019,97 +1019,185 @@ addWalker(new THREE.Vector3(-17.2, 2.4, 9.65), new THREE.Vector3(-11.6, 0, 9.65)
 for (let i = 0; i < 6; i++) { const g = makeStudent(i % 2 ? "vest" : "varsity"); people.push({ g, kind: "road", u: i / 6, dir: i % 2 ? 1 : -1, speed: .012 + (i % 3) * .003, side: (i % 2 ? .6 : -.6) }); }
 [[-10.4, 17.4], [0.8, 17.4], [18.2, 17.6], [7.2, 17.2], [1.6, -9.6], [5.4, -9.4], [-1, -6.6], [9.4, -6.7]].forEach(([x, z], i) => addIdler(x, z, i));
 
-/* ---------- 선생님들 (졸업앨범 사진에서 머리·안경·옷 색만 옮긴 캐릭터, 이름 없음) ---------- */
-// 모양은 데이터/선생님_캐릭터.csv → build.py → TEACHERS. 스탠드에 앉거나 학교 둘레를 산책한다.
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+/* ---------- 선생님들 (졸업앨범 사진에서 얼굴형·머리·눈·눈썹·입·안경·옷 색을 옮긴 캐릭터, 이름 없음) ---------- */
+// 모양은 데이터/선생님_캐릭터.csv → build.py → TEACHERS. 몇 분은 스탠드에 앉고, 몇 분은 서서 이야기, 나머지는 산책하다 멈춰 둘러보거나 손을 흔든다.
 const TEACH_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const TEACH_SMOOTH = new THREE.MeshLambertMaterial({ vertexColors: true });   // 얼굴(매끈하게)
 function mergeColored(parent, meshes, frame) {
-  frame.updateMatrixWorld(true); const inv = frame.matrixWorld.clone().invert(), geos = [], col = new THREE.Color();
+  frame.updateMatrixWorld(true); const inv = frame.matrixWorld.clone().invert(), by = { f: [], s: [] }, col = new THREE.Color();
   meshes.forEach(m => { m.updateMatrixWorld(true); const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
     geo.applyMatrix4(inv.clone().multiply(m.matrixWorld)); Object.keys(geo.attributes).forEach(k => { if (!["position", "normal"].includes(k)) geo.deleteAttribute(k); });
     col.set(m.userData.c); const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3);
-    geo.setAttribute("color", new THREE.BufferAttribute(a, 3)); geos.push(geo); });
-  if (geos.length) parent.add(new THREE.Mesh(mergeGeometries(geos), TEACH_MAT));
+    geo.setAttribute("color", new THREE.BufferAttribute(a, 3)); by[m.userData.smooth ? "s" : "f"].push(geo); });
+  if (by.f.length) parent.add(new THREE.Mesh(mergeGeometries(by.f), TEACH_MAT));
+  if (by.s.length) parent.add(new THREE.Mesh(mergeGeometries(by.s), TEACH_SMOOTH));
 }
+const NECK = 1.72;
 function makeTeacherRaw(T) {
-  const g = new THREE.Group(), SKIN = "#f2d3bb", SHOE = "#3a2e28";
+  const g = new THREE.Group(), SKIN = "#f2d3bb", SKIN2 = "#e3b597", SHOE = "#3a2e28", DARK = "#1b1614";
   const M = (geo, c, x, y, z, p = g) => { const m = new THREE.Mesh(geo, null); m.userData.c = c; m.position.set(x, y, z); p.add(m); return m; };
   const B = (w, h, d, c, x, y, z, p) => M(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
+  // 다리·몸·팔
   const legs = [-.22, .22].map(x => { const lg = new THREE.Group(); lg.position.set(x, .76, 0); g.add(lg);
-    B(.3, .58, .32, T.p, 0, -.29, 0, lg); B(.34, .16, .48, SHOE, 0, -.66, .07, lg); return lg; });
-  B(1.0, .98, .64, T.j, 0, 1.22, 0);                                   // 윗옷
-  if (T.i !== T.j) B(.36, .52, .03, T.i, 0, 1.44, .325);                // 안쪽 셔츠(V)
-  if (T.t) B(.1, .46, .03, T.t, 0, 1.36, .345);                         // 넥타이
+    B(.3, .58, .32, T.p, 0, -.29, 0, lg); B(.34, .16, .5, SHOE, 0, -.66, .08, lg); return lg; });
+  B(1.0, .98, .64, T.j, 0, 1.22, 0);
+  if (T.i !== T.j) {   // 정장·재킷: 안쪽 셔츠 V + 옷깃
+    B(.34, .5, .03, T.i, 0, 1.45, .325);
+    [-1, 1].forEach(sd => { const l = B(.12, .5, .04, T.j, sd * .2, 1.45, .335); l.rotation.z = sd * .38; });
+    B(.06, .06, .03, "#e9e4da", -.02, 1.02, .335); B(.06, .06, .03, "#e9e4da", -.02, 1.14, .335);
+  } else B(.5, .08, .66, T.j, 0, 1.69, 0);   // 니트·티셔츠 목둘레
+  if (T.t) { B(.1, .42, .03, T.t, 0, 1.36, .35); B(.12, .08, .035, T.t, 0, 1.6, .35); }
   const arms = [-1, 1].map(sd => { const ag = new THREE.Group(); ag.position.set(sd * .62, 1.55, 0); ag.rotation.z = sd * .08; g.add(ag);
-    B(.27, .74, .3, T.j, 0, -.35, 0, ag); M(new THREE.IcosahedronGeometry(.16, 0), SKIN, .02 * sd, -.82, .02, ag); return ag; });
-  const HY = 2.42, head = M(new THREE.BoxGeometry(1.42, 1.32, 1.3, 4, 4, 4), SKIN, 0, HY, 0);
+    B(.27, .74, .3, T.j, 0, -.35, 0, ag); M(new THREE.IcosahedronGeometry(.16, 1), SKIN, .02 * sd, -.82, .02, ag); return ag; });
+  // 머리(목에서 돌아가도록 따로)
+  const hg = new THREE.Group(); hg.position.y = NECK; g.add(hg);
+  const C = .7, H = T.hc, LIP = T.lip || "#9a4f48";
+  B(.32, .18, .3, SKIN, 0, .02, 0, hg);   // 목
+  const head = M(new THREE.BoxGeometry(1.42, 1.32, 1.3, 5, 5, 5), SKIN, 0, C, 0, hg); head.userData.smooth = true;
   { const p = head.geometry.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(.8), .5); p.setXYZ(i, v.x, v.y, v.z); } head.geometry.computeVertexNormals(); }
-  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.18, 8, 6), SKIN, sd * .74, HY - .05, -.05); e.scale.set(.6, 1, .9); });
-  // 머리 모양: s 짧은 / b 단발 / l 긴 / t 묶음
-  const H = T.hc, cap = M(new THREE.IcosahedronGeometry(.84, 1), H, 0, HY + .36, -.06); cap.scale.set(1.04, .66, 1.0);
-  B(1.24, .26, .3, H, 0, HY + .52, .5);                                  // 앞머리
-  if (T.h === "s") [-1, 1].forEach(sd => B(.14, .42, .7, H, sd * .72, HY + .2, -.1));
-  if (T.h === "b" || T.h === "l") {
-    const drop = T.h === "l" ? 1.25 : .75;
-    [-1, 1].forEach(sd => B(.2, drop, .95, H, sd * .76, HY + .4 - drop / 2, -.15));
-    B(1.5, drop + .1, .3, H, 0, HY + .4 - drop / 2, -.62);
-  }
-  if (T.h === "t") { [-1, 1].forEach(sd => B(.16, .55, .8, H, sd * .73, HY + .15, -.15)); M(new THREE.SphereGeometry(.3, 8, 6), H, 0, HY + .2, -.8); }
-  // 얼굴: 눈썹·눈·볼·입 (+안경)
-  const FZ0 = .66;
-  [-.3, .3].forEach(x => {
-    B(.24, .06, .05, "#1a1716", x, HY + .3, FZ0 + .02);
-    const eye = M(new THREE.SphereGeometry(.07, 8, 6), "#16181d", x, HY + .02, FZ0 + .02); eye.scale.set(.85, 1.25, .5);
-    const ch = M(new THREE.SphereGeometry(.12, 8, 6), "#efb2aa", x * 1.45, HY - .2, FZ0 - .03); ch.scale.set(1, .6, .2);
-    if (T.g) { M(new THREE.TorusGeometry(.22, .04, 6, 16), "#16181d", x, HY + .02, FZ0 + .08); B(.04, .04, .75, "#16181d", x * 2.25, HY + .05, FZ0 - .3); }
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(.8), .55);
+      if (T.f === "o" && v.y < 0) v.x *= 1 + v.y * .28;           // 갸름: 턱이 좁아짐
+      if (T.f === "q" && v.y < -.2) v.x *= 1.06;                   // 각진: 턱이 넓음
+      p.setXYZ(i, v.x, v.y, v.z); } head.geometry.computeVertexNormals(); }
+  head.scale.set(T.f === "o" ? .95 : 1, T.f === "o" ? 1.05 : 1, 1);
+  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.17, 8, 6), SKIN, sd * .72, C - .04, -.03, hg); e.scale.set(.55, 1, .85); });
+  // 머리카락: 뒤통수 덮개 + 앞머리 + 옆·뒷머리
+  const cap = M(new THREE.IcosahedronGeometry(.84, 2), H, 0, C + .34, -.07, hg); cap.scale.set(1.04, .68, 1.0);
+  if (T.fr === "f") B(1.24, .3, .3, H, 0, C + .45, .5, hg);
+  if (T.fr === "s") { const a = B(.95, .3, .3, H, -.18, C + .5, .5, hg); a.rotation.z = -.28; B(.4, .2, .28, H, .46, C + .58, .48, hg); }
+  if (T.fr === "c") [-1, 1].forEach(sd => { const a = B(.62, .32, .28, H, sd * .34, C + .47, .48, hg); a.rotation.z = sd * .42; });
+  if (T.fr === "u") { const a = B(1.15, .34, .45, H, 0, C + .7, .32, hg); a.rotation.x = -.45; }
+  if (T.h === "s") [-1, 1].forEach(sd => B(.14, .44, .72, H, sd * .7, C + .2, -.12, hg));
+  if (T.h === "b" || T.h === "l") { const drop = T.h === "l" ? 1.35 : .8;
+    [-1, 1].forEach(sd => B(.2, drop, .9, H, sd * .74, C + .4 - drop / 2, -.15, hg));
+    B(1.5, drop + .1, .32, H, 0, C + .4 - drop / 2, -.62, hg);
+    if (T.h === "l") [-1, 1].forEach(sd => B(.22, .5, .22, H, sd * .62, C - .72, .12, hg)); }   // 어깨 앞으로 내려온 머리
+  if (T.h === "t") { [-1, 1].forEach(sd => B(.16, .55, .78, H, sd * .72, C + .15, -.15, hg));
+    M(new THREE.SphereGeometry(.28, 8, 6), H, 0, C + .25, -.78, hg); const pt = M(new THREE.ConeGeometry(.16, .6, 6), H, 0, C - .2, -.86, hg); pt.rotation.x = Math.PI + .25; }
+  // 얼굴
+  const FZ0 = .64;
+  [-1, 1].forEach(sd => { const x = sd * .29;
+    const br = B(.27, .025 + .022 * T.b, .05, shade(H, -.1), x, C + .3, FZ0 + .03, hg); br.rotation.z = -sd * (T.e === "h" ? .02 : .12);
+    if (T.e === "h") { const a = M(new THREE.TorusGeometry(.09, .026, 4, 10, Math.PI), DARK, x, C + .02, FZ0 + .04, hg); }        // 웃는 눈(반달)
+    else { const nar = T.e === "n";
+      const w = M(new THREE.SphereGeometry(.13, 10, 8), "#ffffff", x, C + .02, FZ0 - .01, hg); w.scale.set(1.05, nar ? .6 : 1.1, .35);
+      const ir = M(new THREE.SphereGeometry(.085, 10, 8), "#2a1d17", x + sd * -.01, C + .01, FZ0 + .03, hg); ir.scale.set(1, nar ? .7 : 1.1, .45);
+      M(new THREE.SphereGeometry(.026, 6, 4), "#ffffff", x + .03, C + .06, FZ0 + .075, hg);
+      B(.27, .03, .03, DARK, x, C + (nar ? .07 : .12), FZ0 + .05, hg);                                                           // 윗눈꺼풀 선
+      if (T.lip) { const l = B(.07, .025, .03, DARK, x + sd * .14, C + (nar ? .08 : .13), FZ0 + .04, hg); l.rotation.z = sd * .5; } }  // 속눈썹
+    const ch = M(new THREE.SphereGeometry(.13, 8, 6), "#f0aaa0", x * 1.5, C - .2, FZ0 - .05, hg); ch.scale.set(1, .55, .2);
   });
-  if (T.g) B(.16, .04, .04, "#16181d", 0, HY + .05, FZ0 + .08);
-  const mouth = M(new THREE.TorusGeometry(.09, .025, 4, 10, Math.PI), "#16181d", .04, HY - .27, FZ0 + .01); mouth.rotation.z = Math.PI;
-  return { g, legs, arms };
+  { const n = M(new THREE.ConeGeometry(.075, .2, 4), SKIN2, 0, C - .1, FZ0 + .06, hg); n.rotation.x = Math.PI / 2 + .35; n.rotation.y = Math.PI / 4; }   // 코
+  if (T.m === "s") { const m = M(new THREE.TorusGeometry(.11, .03, 4, 12, Math.PI), LIP, 0, C - .25, FZ0 + .02, hg); m.rotation.z = Math.PI; }
+  if (T.m === "o") { M(new THREE.CircleGeometry(.14, 14, Math.PI, Math.PI), "#6b2328", 0, C - .2, FZ0 + .035, hg); B(.22, .05, .02, "#ffffff", 0, C - .225, FZ0 + .045, hg);
+    const tg = M(new THREE.CircleGeometry(.06, 10, Math.PI, Math.PI), "#d9696b", 0, C - .3, FZ0 + .04, hg); }
+  if (T.m === "c") { B(.2, .04, .03, LIP, 0, C - .26, FZ0 + .02, hg); B(.12, .02, .03, shade(LIP, -.15), 0, C - .23, FZ0 + .025, hg); }
+  if (T.g) {   // 안경: 둥근/네모, 테 색
+    [-1, 1].forEach(sd => { const x = sd * .29;
+      if (T.g === "r") M(new THREE.TorusGeometry(.21, .035, 6, 18), T.gc, x, C + .02, FZ0 + .09, hg);
+      else { [[.42, .035, 0, .15], [.42, .035, 0, -.13], [.035, .3, .2, .01], [.035, .3, -.2, .01]].forEach(([w, h, dx, dy]) => B(w, h, .035, T.gc, x + dx, C + .02 + dy, FZ0 + .09, hg)); }
+      B(.035, .035, .72, T.gc, sd * .68, C + .06, FZ0 - .28, hg); });
+    B(.16, .035, .035, T.gc, 0, C + .06, FZ0 + .09, hg);
+  }
+  return { g, legs, arms, hg };
 }
-const TEACH_SCALE = .29;   // 학생(.25)보다 조금 크게
+const TEACH_SCALE = .3;
 function makeTeacher(T) {
-  const { g, legs, arms } = makeTeacherRaw(T), P = new THREE.Group(), up = new THREE.Group(); up.name = "UP"; P.add(up);
-  const inLimb = o => { for (let p = o.parent; p; p = p.parent) if (legs.includes(p) || arms.includes(p)) return true; return false; };
-  const stat = []; g.traverse(o => { if (o.isMesh && !inLimb(o)) stat.push(o); }); mergeColored(up, stat, g);
-  const limb = (src, name, parent) => { const n = new THREE.Group(); n.name = name; n.position.copy(src.position); n.rotation.copy(src.rotation); const ms = []; src.traverse(o => o.isMesh && ms.push(o)); mergeColored(n, ms, src); parent.add(n); };
-  legs.forEach((lg, i) => limb(lg, "L" + i, P)); arms.forEach((ag, i) => limb(ag, "A" + i, up));
+  const { g, legs, arms, hg } = makeTeacherRaw(T), P = new THREE.Group(), up = new THREE.Group(); up.name = "UP"; P.add(up);
+  const inPart = (o, parts) => { for (let p = o.parent; p; p = p.parent) if (parts.includes(p)) return true; return false; };
+  const stat = []; g.traverse(o => { if (o.isMesh && !inPart(o, [...legs, ...arms, hg])) stat.push(o); }); mergeColored(up, stat, g);
+  const part = (src, parent) => { const n = new THREE.Group(); n.position.copy(src.position); n.rotation.copy(src.rotation); const ms = []; src.traverse(o => o.isMesh && ms.push(o)); mergeColored(n, ms, src); parent.add(n); return n; };
+  const L = legs.map(l => part(l, P)), A = arms.map(a => part(a, up)), HD = part(hg, up);
   g.traverse(o => o.geometry?.dispose());
   P.traverse(o => { if (o.isMesh) o.castShadow = true; }); P.scale.setScalar(TEACH_SCALE);
-  P.userData = { up, legs: [P.getObjectByName("L0"), P.getObjectByName("L1")], arms: [P.getObjectByName("A0"), P.getObjectByName("A1")] };
+  P.userData = { up, legs: L, arms: A, head: HD };
   scene.add(P); return P;
 }
+const staff = [];
 {
-  // 앉을 자리: 본관 앞 스탠드(가운데 단상 양옆) 2~5번째 단, 운동장을 바라봄
-  const seats = [];
-  [[-6.4, FX - 2.3], [FX + 2.3, 19.2]].forEach(([a, b]) => [1, 2, 3, 4].forEach(k => { for (let x = a; x <= b; x += 1.05) seats.push([x, k]); }));
-  for (let i = seats.length - 1; i > 0; i--) { const j = (i * 7919 + 13) % (i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }   // 고르게 흩어 앉기(늘 같은 자리)
-  // 산책길: 본관 앞길, 정의관 앞 산책로, 모래 마당 앞, 후문·강당 길, 본관 동쪽 길, 교문 오르막
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const WALKS = [[V(-4, 2.4, -10.3), V(22, 2.4, -10.3)], [V(-10.7, 0, -5.4), V(-10.7, 0, 7.4)], [V(-13, 0, 18.4), V(19, 0, 18.4)], [V(-22.3, 2.4, -11), V(-22.3, 2.4, 9)],
-    [V(26.5, 0, 15), V(26.5, 0, -1)], [V(-32.6, 2.4, 9), V(-32.6, 2.4, -11)], [V(-2, 0, 12.2), V(16, 0, 12.2)], [V(26.5, 2.4, -9), V(26.5, 2.4, -28)], [V(-8.1, 2.4, -7.5), V(-8.1, 2.4, -16)], [V(-9.4, 0, 9.65), V(-9.4, 0, 17)]];
-  let si = 0, wi = 0;
+  // 스탠드 자리 (단상 양옆에 몇 분만)
+  const SEATS = [[-4.2, 2], [-1.1, 3], [.2, 3], [2.6, 1], [8.6, 2], [9.7, 2], [14.4, 4], [17.2, 1]];
+  // 서서 이야기하는 자리 (본관 앞길 가, 정의관 앞 산책로 벤치 옆)
+  const TALK = [{ c: [15.2, 2.4, -11.4], n: 3 }, { c: [-9.6, 0, 1.4], n: 2 }];
+  const WALKS = [[V(-4, 2.4, -10.3), V(22, 2.4, -10.3)], [V(-3, 2.4, -9.5), V(21, 2.4, -9.5)], [V(-10.7, 0, -5.4), V(-10.7, 0, 7.4)], [V(-13, 0, 18.4), V(19, 0, 18.4)],
+    [V(0, 0, 15.2), V(20, 0, 15.2)], [V(-2, 0, 12.2), V(16, 0, 12.2)], [V(-22.3, 2.4, -11), V(-22.3, 2.4, 9)], [V(-27, 2.4, 9.6), V(-32.6, 2.4, 9.6)],
+    [V(-32.6, 2.4, 9), V(-32.6, 2.4, -11)], [V(26.5, 0, 15), V(26.5, 0, -1)], [V(26.5, 2.4, -9), V(26.5, 2.4, -28)], [V(-8.1, 2.4, -7.5), V(-8.1, 2.4, -16)],
+    [V(-9.4, 0, 9.65), V(-9.4, 0, 17)], [V(21, 0, 9), V(21, 0, -1.9)]];
+  let si = 0, wi = 0, ri = 0; const talkers = [];
   TEACHERS.forEach((T, n) => {
-    const g = makeTeacher(T);
-    if (T.sit && si < seats.length) {
-      const [x, k] = seats[si++], top = 2.4 * (k + 1) / NT, z = -4.55 - k * TD;
-      g.position.set(x, top - .73 * TEACH_SCALE, z - .02); g.rotation.y = 0;
-      const u = g.userData; u.legs.forEach(l => l.rotation.x = -1.45); u.arms.forEach((a, i) => { a.rotation.x = -.55; a.rotation.z = (i ? .25 : -.25); });
-      people.push({ g, kind: "sit", ph: n * 1.7 });
-    } else if (wi < 2) {   // 교장·교감 선생님 등 첫 두 분은 교문 오르막을 나란히
-      people.push({ g, kind: "road", u: .55, dir: -1, speed: .008, side: wi++ ? .35 : -.35, ph: n });
-    } else {
-      const [a, b] = WALKS[(wi++ - 2) % WALKS.length], lap = Math.floor((wi - 3) / WALKS.length);
-      people.push({ g, kind: "line", from: a, to: b, t: ((n * .61) % 1), dir: n % 2 ? 1 : -1, speed: .022 + (n % 3) * .004, side: (lap % 2 ? .45 : -.45), ph: n });
+    const g = makeTeacher(T), base = { g, ph: n * 1.37, timer: 3 + (n % 7), act: "look" };
+    if (T.at === "sit" && si < SEATS.length) {
+      const [x, k] = SEATS[si++]; g.position.set(x, 2.4 * (k + 1) / NT - .73 * TEACH_SCALE, -4.55 - k * TD - .02);
+      g.userData.legs.forEach(l => l.rotation.x = -1.45); staff.push({ ...base, mode: "sit" });
+    } else if (T.at === "talk") talkers.push(g);
+    else if (ri < 2) staff.push({ ...base, mode: "road", u: .55, dir: -1, speed: .007, side: ri++ ? .38 : -.38, pair: true, state: "go" });   // 처음 두 분(교장·교감)은 교문 오르막을 나란히
+    else { const [a, b] = WALKS[wi % WALKS.length], lap = Math.floor(wi / WALKS.length); wi++;
+      staff.push({ ...base, mode: "walk", from: a, to: b, t: (n * .61) % 1, dir: n % 2 ? 1 : -1, speed: .2 + (n % 3) * .04, side: [-.45, .45, 0][lap % 3], state: "go" }); }
+  });
+  // 이야기 무리: 가운데를 보고 둘러섬
+  let k = 0;
+  TALK.forEach(({ c, n }, gi) => { for (let i = 0; i < n && k < talkers.length; i++, k++) {
+    const a = i / n * Math.PI * 2 + gi, g = talkers[k], x = c[0] + Math.sin(a) * .42, z = c[2] + Math.cos(a) * .42;
+    g.position.set(x, c[1], z); g.rotation.y = Math.atan2(c[0] - x, c[2] - z);
+    staff.push({ g, mode: "talk", ph: k * 2.1, idx: i, n, gi }); } });
+}
+const ACTS = ["look", "wave", "look", "stretch", "nod"];
+function teacherPose(p, t, dt, moving) {
+  const u = p.g.userData, [la, ra] = u.arms, H = u.head, sw = moving ? Math.sin(t * 7 + p.ph) : 0;
+  if (p.mode !== "sit") { u.legs[0].rotation.x = sw * .5; u.legs[1].rotation.x = -sw * .5; }
+  la.rotation.set(-sw * .4, 0, -.08); ra.rotation.set(sw * .4, 0, .08);
+  H.rotation.set(0, 0, 0); u.up.position.y = moving ? Math.abs(sw) * .1 : 0; u.up.rotation.set(0, 0, 0);
+  if (moving) { H.rotation.y = Math.sin(t * .5 + p.ph) * .3; return; }
+  const a = p.act;
+  if (a === "look") { H.rotation.y = Math.sin(t * 1.3 + p.ph) * .75; H.rotation.x = -.08; }
+  if (a === "wave") { ra.rotation.z = 2.55 + Math.sin(t * 9) * .3; H.rotation.z = -.1; }
+  if (a === "stretch") { la.rotation.z = -2.8; ra.rotation.z = 2.8; u.up.position.y = .06 + Math.sin(t * 2) * .04; }
+  if (a === "nod") { H.rotation.x = Math.max(0, Math.sin(t * 4 + p.ph)) * .25; la.rotation.x = -.7; ra.rotation.x = -.7; la.rotation.z = .4; ra.rotation.z = -.4; }   // 손 모으고 끄덕끄덕
+  if (a === "clap") { la.rotation.x = ra.rotation.x = -1.1; const c = .35 + Math.max(0, Math.sin(t * 13)) * .3; la.rotation.z = c; ra.rotation.z = -c; }
+  if (a === "cheer") { la.rotation.z = -2.6 - Math.sin(t * 6) * .2; ra.rotation.z = 2.6 + Math.sin(t * 6) * .2; u.up.position.y = Math.abs(Math.sin(t * 6)) * .1; }
+}
+function updateStaff(t, dt) {
+  staff.forEach(p => {
+    const g = p.g, u = g.userData;
+    if (p.mode === "talk") {   // 말하는 사람이 돌아가며 바뀜: 손짓·끄덕임·웃음
+      teacherPose(p, t, dt, false);
+      const speaker = Math.floor(t / 3.2 + p.gi * .7) % p.n;
+      if (p.idx === speaker) { const [la, ra] = u.arms; ra.rotation.x = -.9 + Math.sin(t * 5 + p.ph) * .35; ra.rotation.z = -.25; la.rotation.x = -.4 + Math.sin(t * 3.7) * .2; u.head.rotation.y = Math.sin(t * .9 + p.ph) * .35; }
+      else { u.head.rotation.x = Math.max(0, Math.sin(t * 2.5 + p.ph)) * .18; if (Math.sin(t * .37 + p.ph) > .93) u.up.position.y = Math.abs(Math.sin(t * 14)) * .05; }
+      return;
     }
+    p.timer -= dt;
+    if (p.mode === "sit") {
+      if (p.timer < 0) { p.act = ["look", "clap", "look", "cheer", "wave", "nod"][Math.floor(Math.random() * 6)]; p.timer = p.act === "look" ? 4 + Math.random() * 4 : 1.8 + Math.random() * 1.5; }
+      teacherPose(p, t, dt, false); u.up.rotation.z = Math.sin(t * .7 + p.ph) * .03;
+      if (p.act === "look" || p.act === "nod") { u.arms[0].rotation.set(-.55, 0, -.25); u.arms[1].rotation.set(-.55, 0, .25); }   // 무릎에 손
+      return;
+    }
+    if (p.timer < 0) {
+      if (p.state === "go") { p.state = "stop"; p.act = ACTS[Math.floor(Math.random() * ACTS.length)]; p.timer = 1.8 + Math.random() * 2.5; }
+      else { p.state = "go"; p.timer = 5 + Math.random() * 9; if (!p.pair && Math.random() < .3) p.dir *= -1; }
+    }
+    const moving = p.state === "go";
+    if (p.mode === "road") {
+      if (moving) { p.u += p.dir * p.speed * dt; if (p.u > .97 || p.u < .03) { p.dir *= -1; p.u = Math.min(.97, Math.max(.03, p.u)); } }
+      const q = roadCurve.getPointAt(p.u), tg = roadCurve.getTangentAt(p.u);
+      g.position.set(q.x - tg.z * p.side, q.y + .05, q.z + tg.x * p.side); g.rotation.y = Math.atan2(tg.x * p.dir, tg.z * p.dir);
+    } else {
+      const len = Math.max(1, p.from.distanceTo(p.to));
+      if (moving) { p.t += p.dir * p.speed * dt / len; if (p.t > 1) { p.t = 1; p.dir = -1; } if (p.t < 0) { p.t = 0; p.dir = 1; } }
+      tmpV.lerpVectors(p.from, p.to, p.t); const d = tmpV2.subVectors(p.to, p.from).normalize();
+      g.position.set(tmpV.x - d.z * p.side, tmpV.y, tmpV.z + d.x * p.side);
+      const want = Math.atan2(d.x * p.dir, d.z * p.dir); let a = want - g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); g.rotation.y += a * Math.min(1, dt * 5);
+    }
+    teacherPose(p, t, dt, moving);
   });
 }
 
-const tmpV = new THREE.Vector3();
 function updatePeople(t, dt) {
   people.forEach(p => {
     const g = p.g; let moving = true;
-    if (p.kind === "sit") { g.userData.up.rotation.z = Math.sin(t * .7 + p.ph) * .035; g.userData.up.position.y = Math.max(0, Math.sin(t * 1.1 + p.ph)) * .04; return; }   // 앉은 선생님: 살짝 몸을 흔듦
     if (p.kind === "track") {
       p.a += p.speed * dt;
       const x = FX + Math.cos(p.a) * p.rx, z = FZ + Math.sin(p.a) * p.rz;
@@ -1158,7 +1246,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
