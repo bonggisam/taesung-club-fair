@@ -202,8 +202,10 @@ const STONE = lam("#c8c0ae"), STEP = lam("#8f6f62"), STAIR = [lam("#d9d1c0"), la
 // 관람석 스탠드: 본관 지면(2.4)에서 운동장(0)으로 내려오는 계단식 비탈
 [[-7, FX - 1.7], [FX + 1.7, 19.8]].forEach(([a, b]) => { for (let k = 0; k < NT; k++) { const top = 2.4 * (k + 1) / NT; box(b - a, top, TD, STEP, (a + b) / 2, top / 2, -4.55 - k * TD); } });
 // 스탠드 가운데 단상
-box(3.4, 2.4, 2.16, lam("#e9e6de"), FX, 1.2, -5.63); box(3.6, .12, 2.4, lam("#9aa3a8"), FX, 3.6, -5.6);
-[-1.5, 1.5].forEach(dx => box(.1, 1.15, .1, lam("#cfd3d6"), FX + dx, 3, -4.6));
+box(3.4, 2.4, 2.16, lam("#e9e6de"), FX, 1.2, -5.63);
+// 단상 흰 차양 지붕 (항공사진: 하얀 막 지붕이 단상을 덮음)
+{ const cv = box(4.2, .1, 2.9, lam("#f7f7f4"), FX, 3.75, -5.55); cv.rotation.x = -.12; box(4.3, .14, .12, lam("#dfe2e4"), FX, 3.58, -4.1); }
+[-1.9, 1.9].forEach(dx => { box(.1, 1.35, .1, lam("#cfd3d6"), FX + dx, 3.07, -4.2); box(.1, 1.6, .1, lam("#cfd3d6"), FX + dx, 3.2, -6.9); });
 // 계단 ②: 운동장에서 신관·기숙사 사이 쪽으로 올라가는 계단 (스탠드 서쪽 끝)
 for (let k = 0; k < NT; k++) { const top = 2.4 * (k + 1) / NT; box(2.2, top, TD, STAIR[k % 2], -8.1, top / 2, -4.55 - k * TD); }
 { const r = box(.1, .1, 2.4, RAIL, -6.95, 1.9, -5.45, scene, false); r.rotation.x = -Math.atan2(2.4, 2.1); }
@@ -230,6 +232,20 @@ for (let i = 0; i < 4; i++) { const z = -4 + i * 3.6, y = .02;
   box(1.5, .07, .8, lam("#a7774c"), -10.7, y + .62, z); box(.08, .6, .08, lam("#6b5a48"), -10.7, y + .31, z);
   [-1, 1].forEach(s2 => { box(1.5, .06, .3, lam("#b5854f"), -10.7 + s2 * .72, y + .38, z); box(.06, .36, .06, lam("#6b5a48"), -10.7 + s2 * .72, y + .19, z); }); }
 plane(4.4, 2.6, PAVE, -9.9, .018, 9.65);                                           // 계단 아래 → 운동장
+
+/* ---------- 작은 부속 건물 (항공사진): 스탠드 동쪽 끝 빨간 지붕 건물, 주차장 옆 파란 지붕 창고·컨테이너 ---------- */
+function gableHut(x, z, w, h, d, wallC, roofC, rot = 0) {
+  const y = heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; scene.add(g);
+  box(w, h, d, lam(wallC), 0, h / 2, 0, g);
+  [-1, 1].forEach(sd => { const r = box(w + .3, .1, d / 2 / Math.cos(.42) + .2, lam(roofC), 0, h + Math.tan(.42) * d / 4, sd * d / 4, g); r.rotation.x = sd * .42; });
+  const gab = new THREE.Shape(); gab.moveTo(-d / 2, 0); gab.lineTo(d / 2, 0); gab.lineTo(0, Math.tan(.42) * d / 2); gab.closePath();
+  [-1, 1].forEach(sd => { const m = new THREE.Mesh(new THREE.ShapeGeometry(gab), lam(wallC, { side: THREE.DoubleSide })); m.rotation.y = Math.PI / 2; m.position.set(sd * w / 2, h, 0); g.add(m); });
+  for (let k = 0; k < Math.max(1, Math.round(w / 1.4)); k++) box(.6, .45, .04, lam("#b9d4e8"), -w / 2 + .7 + k * 1.4, h * .6, d / 2 + .02, g, false);
+  return g;
+}
+gableHut(24.4, -8.7, 3.2, 1.25, 2, "#f6f4ef", "#c9473c");                 // 스탠드 오른쪽 끝, 본관 벽돌 동 앞
+gableHut(34.6, -5.4, 3, 1.15, 2, "#eef0f2", "#3b78c4");                   // 주차장 옆 파란 지붕 창고
+{ const x = 29.6, z = -5.8, y = heightAt(x, z); box(1.7, 1, 1, lam("#e9ecee"), x, y + .5, z); box(1.8, .08, 1.1, lam("#b8bec4"), x, y + 1.04, z); box(.4, .7, .04, lam("#8f979e"), x + .4, y + .38, z + .52); }   // 작은 컨테이너
 
 /* ---------- 교문 · 경비실 ---------- */
 {
@@ -550,6 +566,22 @@ Object.entries(LAYOUT).forEach(([b, lay]) => {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry), new THREE.LineBasicMaterial({ color: "#8f99a3" })); edges.scale.copy(shell.scale); rot.add(edges);
       turbines.push(rot);
     });
+  }
+  if (lay.tower || lay.turbine) {   // 옥상 실외기 줄 (항공사진: 본관·신관 옥상에 회색 실외기가 줄지어 있음)
+    const acM = lam("#d3d7da"), fanM = lam("#9aa1a7"), x1 = lay.turbine ? L / 2 - 6 : L / 2 - 1;
+    for (let x = -L / 2 + 1; x < x1; x += 1.5) [-1, 1].forEach(sd => { if (lay.tower && Math.abs(x) < 2.2) return;
+      const zc = sd * (dep0 / 2 - .55); box(.8, .5, .5, acM, x, .45, zc, roofG); box(.4, .02, .4, fanM, x, .71, zc, roofG, false); });
+  }
+  if (lay.turbine) {   // 정의관 남쪽 끝(강당 쪽 뒤 모서리) 유리 계단실
+    const gh = y + .9, gm = lam("#9fc3d8", { transparent: true, opacity: .85 });
+    box(1.6, gh, 1.1, gm, -L / 2 + 1, gh / 2, -dep0 / 2 - .5, grp);
+    for (let k = 1; k < Math.round(gh / FH3); k++) box(1.65, .07, 1.15, lam("#e9ecee"), -L / 2 + 1, k * FH3, -dep0 / 2 - .5, grp, false);
+    box(1.8, .14, 1.3, lam("#e9ecee"), -L / 2 + 1, gh + .07, -dep0 / 2 - .5, grp);
+  }
+  if (lay.hallH) {   // 강당 남쪽 끝 출입구 흰 캐노피
+    const cx = -L / 2 - 1.3, cz = dep0 / 2 - 1.4, ch = 1.5;
+    box(2.4, .1, 2.2, lam("#f7f7f4"), cx, ch + .05, cz, grp);
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b2]) => box(.08, ch, .08, lam("#cfd3d6"), cx + a * 1.05, ch / 2, cz + b2 * .95, grp));
   }
   if (lay.tower) {   // 본관 옥상 가운데 시계 블록
     const tw = new THREE.Group(); tw.position.set(0, .2, dep0 / 2 - .9); roofG.add(tw);
@@ -987,10 +1019,97 @@ addWalker(new THREE.Vector3(-17.2, 2.4, 9.65), new THREE.Vector3(-11.6, 0, 9.65)
 for (let i = 0; i < 6; i++) { const g = makeStudent(i % 2 ? "vest" : "varsity"); people.push({ g, kind: "road", u: i / 6, dir: i % 2 ? 1 : -1, speed: .012 + (i % 3) * .003, side: (i % 2 ? .6 : -.6) }); }
 [[-10.4, 17.4], [0.8, 17.4], [18.2, 17.6], [7.2, 17.2], [1.6, -9.6], [5.4, -9.4], [-1, -6.6], [9.4, -6.7]].forEach(([x, z], i) => addIdler(x, z, i));
 
+/* ---------- 선생님들 (졸업앨범 사진에서 머리·안경·옷 색만 옮긴 캐릭터, 이름 없음) ---------- */
+// 모양은 데이터/선생님_캐릭터.csv → build.py → TEACHERS. 스탠드에 앉거나 학교 둘레를 산책한다.
+const TEACH_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+function mergeColored(parent, meshes, frame) {
+  frame.updateMatrixWorld(true); const inv = frame.matrixWorld.clone().invert(), geos = [], col = new THREE.Color();
+  meshes.forEach(m => { m.updateMatrixWorld(true); const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+    geo.applyMatrix4(inv.clone().multiply(m.matrixWorld)); Object.keys(geo.attributes).forEach(k => { if (!["position", "normal"].includes(k)) geo.deleteAttribute(k); });
+    col.set(m.userData.c); const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(a, 3)); geos.push(geo); });
+  if (geos.length) parent.add(new THREE.Mesh(mergeGeometries(geos), TEACH_MAT));
+}
+function makeTeacherRaw(T) {
+  const g = new THREE.Group(), SKIN = "#f2d3bb", SHOE = "#3a2e28";
+  const M = (geo, c, x, y, z, p = g) => { const m = new THREE.Mesh(geo, null); m.userData.c = c; m.position.set(x, y, z); p.add(m); return m; };
+  const B = (w, h, d, c, x, y, z, p) => M(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
+  const legs = [-.22, .22].map(x => { const lg = new THREE.Group(); lg.position.set(x, .76, 0); g.add(lg);
+    B(.3, .58, .32, T.p, 0, -.29, 0, lg); B(.34, .16, .48, SHOE, 0, -.66, .07, lg); return lg; });
+  B(1.0, .98, .64, T.j, 0, 1.22, 0);                                   // 윗옷
+  if (T.i !== T.j) B(.36, .52, .03, T.i, 0, 1.44, .325);                // 안쪽 셔츠(V)
+  if (T.t) B(.1, .46, .03, T.t, 0, 1.36, .345);                         // 넥타이
+  const arms = [-1, 1].map(sd => { const ag = new THREE.Group(); ag.position.set(sd * .62, 1.55, 0); ag.rotation.z = sd * .08; g.add(ag);
+    B(.27, .74, .3, T.j, 0, -.35, 0, ag); M(new THREE.IcosahedronGeometry(.16, 0), SKIN, .02 * sd, -.82, .02, ag); return ag; });
+  const HY = 2.42, head = M(new THREE.BoxGeometry(1.42, 1.32, 1.3, 4, 4, 4), SKIN, 0, HY, 0);
+  { const p = head.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(.8), .5); p.setXYZ(i, v.x, v.y, v.z); } head.geometry.computeVertexNormals(); }
+  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.18, 8, 6), SKIN, sd * .74, HY - .05, -.05); e.scale.set(.6, 1, .9); });
+  // 머리 모양: s 짧은 / b 단발 / l 긴 / t 묶음
+  const H = T.hc, cap = M(new THREE.IcosahedronGeometry(.84, 1), H, 0, HY + .36, -.06); cap.scale.set(1.04, .66, 1.0);
+  B(1.24, .26, .3, H, 0, HY + .52, .5);                                  // 앞머리
+  if (T.h === "s") [-1, 1].forEach(sd => B(.14, .42, .7, H, sd * .72, HY + .2, -.1));
+  if (T.h === "b" || T.h === "l") {
+    const drop = T.h === "l" ? 1.25 : .75;
+    [-1, 1].forEach(sd => B(.2, drop, .95, H, sd * .76, HY + .4 - drop / 2, -.15));
+    B(1.5, drop + .1, .3, H, 0, HY + .4 - drop / 2, -.62);
+  }
+  if (T.h === "t") { [-1, 1].forEach(sd => B(.16, .55, .8, H, sd * .73, HY + .15, -.15)); M(new THREE.SphereGeometry(.3, 8, 6), H, 0, HY + .2, -.8); }
+  // 얼굴: 눈썹·눈·볼·입 (+안경)
+  const FZ0 = .66;
+  [-.3, .3].forEach(x => {
+    B(.24, .06, .05, "#1a1716", x, HY + .3, FZ0 + .02);
+    const eye = M(new THREE.SphereGeometry(.07, 8, 6), "#16181d", x, HY + .02, FZ0 + .02); eye.scale.set(.85, 1.25, .5);
+    const ch = M(new THREE.SphereGeometry(.12, 8, 6), "#efb2aa", x * 1.45, HY - .2, FZ0 - .03); ch.scale.set(1, .6, .2);
+    if (T.g) { M(new THREE.TorusGeometry(.22, .04, 6, 16), "#16181d", x, HY + .02, FZ0 + .08); B(.04, .04, .75, "#16181d", x * 2.25, HY + .05, FZ0 - .3); }
+  });
+  if (T.g) B(.16, .04, .04, "#16181d", 0, HY + .05, FZ0 + .08);
+  const mouth = M(new THREE.TorusGeometry(.09, .025, 4, 10, Math.PI), "#16181d", .04, HY - .27, FZ0 + .01); mouth.rotation.z = Math.PI;
+  return { g, legs, arms };
+}
+const TEACH_SCALE = .29;   // 학생(.25)보다 조금 크게
+function makeTeacher(T) {
+  const { g, legs, arms } = makeTeacherRaw(T), P = new THREE.Group(), up = new THREE.Group(); up.name = "UP"; P.add(up);
+  const inLimb = o => { for (let p = o.parent; p; p = p.parent) if (legs.includes(p) || arms.includes(p)) return true; return false; };
+  const stat = []; g.traverse(o => { if (o.isMesh && !inLimb(o)) stat.push(o); }); mergeColored(up, stat, g);
+  const limb = (src, name, parent) => { const n = new THREE.Group(); n.name = name; n.position.copy(src.position); n.rotation.copy(src.rotation); const ms = []; src.traverse(o => o.isMesh && ms.push(o)); mergeColored(n, ms, src); parent.add(n); };
+  legs.forEach((lg, i) => limb(lg, "L" + i, P)); arms.forEach((ag, i) => limb(ag, "A" + i, up));
+  g.traverse(o => o.geometry?.dispose());
+  P.traverse(o => { if (o.isMesh) o.castShadow = true; }); P.scale.setScalar(TEACH_SCALE);
+  P.userData = { up, legs: [P.getObjectByName("L0"), P.getObjectByName("L1")], arms: [P.getObjectByName("A0"), P.getObjectByName("A1")] };
+  scene.add(P); return P;
+}
+{
+  // 앉을 자리: 본관 앞 스탠드(가운데 단상 양옆) 2~5번째 단, 운동장을 바라봄
+  const seats = [];
+  [[-6.4, FX - 2.3], [FX + 2.3, 19.2]].forEach(([a, b]) => [1, 2, 3, 4].forEach(k => { for (let x = a; x <= b; x += 1.05) seats.push([x, k]); }));
+  for (let i = seats.length - 1; i > 0; i--) { const j = (i * 7919 + 13) % (i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }   // 고르게 흩어 앉기(늘 같은 자리)
+  // 산책길: 본관 앞길, 정의관 앞 산책로, 모래 마당 앞, 후문·강당 길, 본관 동쪽 길, 교문 오르막
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const WALKS = [[V(-4, 2.4, -10.3), V(22, 2.4, -10.3)], [V(-10.7, 0, -5.4), V(-10.7, 0, 7.4)], [V(-13, 0, 18.4), V(19, 0, 18.4)], [V(-22.3, 2.4, -11), V(-22.3, 2.4, 9)],
+    [V(26.5, 0, 15), V(26.5, 0, -1)], [V(-32.6, 2.4, 9), V(-32.6, 2.4, -11)], [V(-2, 0, 12.2), V(16, 0, 12.2)], [V(26.5, 2.4, -9), V(26.5, 2.4, -28)], [V(-8.1, 2.4, -7.5), V(-8.1, 2.4, -16)], [V(-9.4, 0, 9.65), V(-9.4, 0, 17)]];
+  let si = 0, wi = 0;
+  TEACHERS.forEach((T, n) => {
+    const g = makeTeacher(T);
+    if (T.sit && si < seats.length) {
+      const [x, k] = seats[si++], top = 2.4 * (k + 1) / NT, z = -4.55 - k * TD;
+      g.position.set(x, top - .73 * TEACH_SCALE, z - .02); g.rotation.y = 0;
+      const u = g.userData; u.legs.forEach(l => l.rotation.x = -1.45); u.arms.forEach((a, i) => { a.rotation.x = -.55; a.rotation.z = (i ? .25 : -.25); });
+      people.push({ g, kind: "sit", ph: n * 1.7 });
+    } else if (wi < 2) {   // 교장·교감 선생님 등 첫 두 분은 교문 오르막을 나란히
+      people.push({ g, kind: "road", u: .55, dir: -1, speed: .008, side: wi++ ? .35 : -.35, ph: n });
+    } else {
+      const [a, b] = WALKS[(wi++ - 2) % WALKS.length], lap = Math.floor((wi - 3) / WALKS.length);
+      people.push({ g, kind: "line", from: a, to: b, t: ((n * .61) % 1), dir: n % 2 ? 1 : -1, speed: .022 + (n % 3) * .004, side: (lap % 2 ? .45 : -.45), ph: n });
+    }
+  });
+}
+
 const tmpV = new THREE.Vector3();
 function updatePeople(t, dt) {
   people.forEach(p => {
     const g = p.g; let moving = true;
+    if (p.kind === "sit") { g.userData.up.rotation.z = Math.sin(t * .7 + p.ph) * .035; g.userData.up.position.y = Math.max(0, Math.sin(t * 1.1 + p.ph)) * .04; return; }   // 앉은 선생님: 살짝 몸을 흔듦
     if (p.kind === "track") {
       p.a += p.speed * dt;
       const x = FX + Math.cos(p.a) * p.rx, z = FZ + Math.sin(p.a) * p.rz;
