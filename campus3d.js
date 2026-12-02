@@ -227,7 +227,7 @@ function juniper(x, z, s = 1) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat); m.position.set(dx, dy, dz); m.scale.set(1.3, .72, 1.15); m.rotation.y = i * 1.3; m.castShadow = true; g.add(m); });
 }
 for (let i = 0; i < 9; i++) { const x = FX - 10 + i * 2.5; if (Math.abs(x - FX) < 1.8) continue; juniper(x, -7.4, 1.05 + (i % 3) * .08); }
-// 학교 상징탑(신조탑): 두 단 받침 + 흰 기둥 + 붉은 첨탑, 받침 앞면에 교훈 '정의 · 사랑 · 근로'
+// 학교 상징탑(신조탑): 받침 + 흰 돌 비석(교훈 '정의 · 사랑 · 근로') + 돌 횃불
 function textPlane(w, h, draw, parent = scene) {
   const S = 220, c = document.createElement("canvas"); c.width = Math.round(w * S); c.height = Math.round(h * S);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -235,45 +235,47 @@ function textPlane(w, h, draw, parent = scene) {
   run(); document.fonts?.ready.then(run);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, emissive: 0x222222 })); parent.add(m); return m;
 }
-const TOWER_Z = -9.9;
-box(2.3, .3, 2.3, lam("#bdb4a3"), FX, 2.55, TOWER_Z); box(1.7, .75, 1.7, lam("#d9d1bf"), FX, 3.07, TOWER_Z); box(1.8, .08, 1.8, lam("#c2b8a4"), FX, 3.48, TOWER_Z);
-box(.42, 2.5, .42, lam("#efeae0"), FX, 4.77, TOWER_Z); box(.56, .12, .56, lam("#d9d1bf"), FX, 6.06, TOWER_Z);
-// 꼭대기 횃불: 금색 손잡이(아래가 좁은 잔) + 테두리 + 일렁이는 불꽃
-const TORCH = new THREE.Group(); TORCH.position.set(FX, 6.12, TOWER_Z); scene.add(TORCH);
-{ const gold = lam("#c9a85a", { flatShading: true });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.3, .11, .72, 10), gold); cup.position.y = .36; cup.castShadow = true; TORCH.add(cup);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .08, 10), lam("#a8863f")); band.position.y = .3; TORCH.add(band);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.3, .045, 6, 18), gold); rim.rotation.x = Math.PI / 2; rim.position.y = .72; TORCH.add(rim); }
-const FLAME = new THREE.Group(); FLAME.position.y = .74; TORCH.add(FLAME);
-const flameMat = c => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: .6, flatShading: true });
-// 물방울 모양 불꽃(아래 둥글고 위로 갈라진 혀) 3겹 + 곁불 3갈래
-[[.3, "#e8532b", 1.25, 0], [.22, "#f59a2e", 1.15, .03], [.13, "#ffe27a", 1.05, .06]].forEach(([r, c, k, dz]) => {
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), flameMat(c)); ball.position.set(0, r * .9, dz); FLAME.add(ball);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(r * .98, r * 2.6 * k, 9), flameMat(c)); tip.position.set(0, r * .9 + r * 1.3 * k, dz); FLAME.add(tip); });
-[[.19, 0], [.15, 2.2], [.15, 4.2]].forEach(([r, a]) => {
-  const t = new THREE.Mesh(new THREE.ConeGeometry(r * .7, .55, 7), flameMat("#ee6a2c"));
-  t.position.set(Math.cos(a) * .16, .45, Math.sin(a) * .16); t.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); FLAME.add(t); });
-{ const pl = textPlane(1.55, .62, (g, W, H, F) => {
-    g.fillStyle = "#3b4a63"; g.fillRect(0, 0, W, H); g.strokeStyle = "#c9a85a"; g.lineWidth = H * .05; g.strokeRect(H * .05, H * .05, W - H * .1, H - H * .1);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#e9d9a8"; g.font = `600 ${Math.round(H * .17)}px ${F}`; g.fillText("교 훈", W / 2, H * .27);
-    g.fillStyle = "#ffffff"; g.font = `800 ${Math.round(H * .34)}px ${F}`; g.fillText("정의 · 사랑 · 근로", W / 2, H * .63); });
-  pl.position.set(FX, 3.07, TOWER_Z + .855); }
-// 태성 3C 현판: 탑 기둥 앞에 세운 판 — 세 개의 C(입체)와 정의롭게 창조 · 사랑으로 연결 · 성실하게 도전
+// 졸업앨범 항공사진 기준: 단상 바로 뒤(약간 동쪽), 본관 현관 앞. 낮은 받침 + 넓은 흰 돌 비석 + 짧은 기둥 + 돌로 깎은 횃불
+const TOWER_Z = -9.7, TX = FX + 1;
+const STN = lam("#ebe7de"), STN2 = lam("#d5d0c4"), STN_F = lam("#f1ede4", { flatShading: true });
+box(2.7, .22, 1.6, STN2, TX, 2.51, TOWER_Z);                 // 아래 받침
+box(2.2, .14, 1.12, STN, TX, 2.69, TOWER_Z);                 // 둘째 받침
+box(1.7, 1.45, .5, STN, TX, 3.485, TOWER_Z);                 // 비석 (교훈 새김)
+box(1.8, .1, .58, STN2, TX, 4.26, TOWER_Z);                  // 비석 머릿돌
+box(.34, .62, .34, STN, TX, 4.62, TOWER_Z);                  // 짧은 기둥
+box(.44, .08, .44, STN2, TX, 4.97, TOWER_Z);
+// 꼭대기 횃불 (돌 조각): 아래가 좁은 잔 + 테두리 + 둥글게 말려 올라가는 불꽃
+const TORCH = new THREE.Group(); TORCH.position.set(TX, 5.01, TOWER_Z); scene.add(TORCH);
+{ const cup = new THREE.Mesh(new THREE.CylinderGeometry(.3, .13, .42, 10), STN_F); cup.position.y = .21; cup.castShadow = true; TORCH.add(cup);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.29, .045, 6, 16), STN_F); rim.rotation.x = Math.PI / 2; rim.position.y = .42; TORCH.add(rim);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(.18, .03, 6, 14), STN_F); band.rotation.x = Math.PI / 2; band.position.y = .12; TORCH.add(band);
+  const F = new THREE.Group(); F.position.y = .42; F.rotation.y = .5; TORCH.add(F);
+  // 불꽃 단면을 돌려 만든 물방울 모양(아래 둥글고 위가 뾰족) — 가운데 큰 불꽃 + 양옆 작은 불꽃
+  const FL = new THREE.LatheGeometry([[0, 0], [.2, .03], [.27, .13], [.26, .25], [.2, .38], [.12, .5], [.05, .6], [0, .66]].map(([x, y]) => new THREE.Vector2(x, y)), 9);
+  const flame = (k, x, y, z, rz, rx = 0) => { const m = new THREE.Mesh(FL, STN_F); m.scale.setScalar(k); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; F.add(m); };
+  flame(1, 0, -.02, 0, -.08);
+  flame(.55, .17, .02, .05, -.42); flame(.55, -.17, .02, -.05, .42); flame(.5, 0, .02, .16, 0, .42); }
+{ const pl = textPlane(1.5, 1.2, (g, W, H, F) => {   // 비석 앞면에 새긴 글씨
+    g.clearRect(0, 0, W, H); g.textAlign = "center"; g.textBaseline = "middle";
+    g.strokeStyle = "rgba(120,112,98,.55)"; g.lineWidth = H * .012; g.strokeRect(W * .04, H * .05, W * .92, H * .9);
+    g.fillStyle = "#5b564c"; g.font = `700 ${Math.round(H * .13)}px ${F}`; g.fillText("교  훈", W / 2, H * .3);
+    g.fillStyle = "#3d3a34"; g.font = `800 ${Math.round(H * .19)}px ${F}`; g.fillText("정의 · 사랑 · 근로", W / 2, H * .62); });
+  pl.position.set(TX, 3.46, TOWER_Z + .255); }
+// 태성 3C 안내판: 상징탑 옆에 따로 세운 판 — 세 개의 C(입체)와 정의롭게 창조 · 사랑으로 연결 · 성실하게 도전
 {
   const C3 = [["Create", "정의롭게 창조하자", "#2b60ab"], ["Connect", "사랑으로 연결하자", "#e0566b"], ["Challenge", "성실하게 도전하자", "#f0a52e"]];
-  const PZ = TOWER_Z + .24, BW = 1.7, BH = 1.95, BY = 4.72;
-  box(BW + .08, BH + .08, .06, lam("#c9a85a"), FX, BY, PZ - .02);
+  const SX = TX + 2.4, PZ = TOWER_Z, BW = 1.5, BH = 1.72, BY = 3.95;
+  [-1, 1].forEach(sd => box(.08, BY + BH / 2 - 2.4, .08, lam("#7d8389"), SX + sd * (BW / 2 - .1), 2.4 + (BY + BH / 2 - 2.4) / 2, PZ - .06));
+  box(BW + .08, BH + .08, .06, lam("#3b4a63"), SX, BY, PZ - .02);
   const board = textPlane(BW, BH, (g, W, H, F) => {
     g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W, H); g.textBaseline = "middle";
     C3.forEach(([en, ko, col], i) => { const y = H * (i + .5) / 3;
       g.fillStyle = col; g.font = `800 ${Math.round(H * .1)}px ${F}`; g.textAlign = "left"; g.fillText(en, W * .36, y - H * .045);
-      g.fillStyle = "#3a3a3a"; g.font = `600 ${Math.round(H * .062)}px ${F}`; g.fillText(ko, W * .36, y + H * .06); });
-    g.fillStyle = "#3b4a63"; g.fillRect(0, 0, W, H * .012); g.fillRect(0, H * .988, W, H * .012); });
-  board.position.set(FX, BY, PZ + .02);
+      g.fillStyle = "#3a3a3a"; g.font = `600 ${Math.round(H * .062)}px ${F}`; g.fillText(ko, W * .36, y + H * .06); }); });
+  board.position.set(SX, BY, PZ + .02);
   C3.forEach(([, , col], i) => {
-    const c = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 10, 28, Math.PI * 1.5), lam(col));
-    c.rotation.z = Math.PI * .25; c.position.set(FX - BW / 2 + .34, BY + BH / 2 - BH * (i + .5) / 3, PZ + .09); c.castShadow = true; scene.add(c);
+    const c = new THREE.Mesh(new THREE.TorusGeometry(.18, .055, 10, 28, Math.PI * 1.5), lam(col));
+    c.rotation.z = Math.PI * .25; c.position.set(SX - BW / 2 + .3, BY + BH / 2 - BH * (i + .5) / 3, PZ + .09); c.castShadow = true; scene.add(c);
   });
 }
 
@@ -1466,7 +1468,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6); FLAME.scale.set(1 + Math.sin(now / 90) * .06, 1 + Math.sin(now / 130) * .12, 1 + Math.cos(now / 110) * .06); FLAME.rotation.y += dt * .8;
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
