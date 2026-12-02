@@ -589,6 +589,25 @@ Object.entries(LAYOUT).forEach(([b, lay]) => {
     const clock = new THREE.Mesh(new THREE.CircleGeometry(.48, 28), lam("#ffffff")); clock.position.set(0, .7, .81); tw.add(clock);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.48, .05, 6, 28), lam("#3b3a36")); ring.position.copy(clock.position); tw.add(ring);
   }
+  if (lay.tower) {   // 본관 정면 현수막: 발표회 제목·부제 (map_template.html의 FAIR_TITLE·FAIR_SUB)
+    const lv = levels[Math.min(2, levels.length - 1)], bw = Math.min(L * .64, 21), bh = lv.h * 1.45, S = 110;   // 두 층에 걸친 큰 현수막
+    const c = document.createElement("canvas"); c.width = Math.round(bw * S); c.height = Math.round(bh * S);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const draw = () => { const g = c.getContext("2d"), W2 = c.width, H2 = c.height, F = '"IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif';
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, W2, H2);
+      g.fillStyle = "#2f6fd6"; g.fillRect(0, 0, W2, H2 * .1); g.fillRect(0, H2 * .9, W2, H2 * .1);
+      g.fillStyle = "#8cc63f"; g.fillRect(0, H2 * .1, W2, H2 * .025); g.fillRect(0, H2 * .875, W2, H2 * .025);
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#1d2b4f"; g.font = `800 ${Math.round(H2 * .34)}px ${F}`;
+      const fitT = Math.min(1, W2 * .92 / g.measureText(FAIR_TITLE).width); g.save(); g.translate(W2 / 2, H2 * .43); g.scale(fitT, 1); g.fillText(FAIR_TITLE, 0, 0); g.restore();
+      g.fillStyle = "#2f6fd6"; g.font = `600 ${Math.round(H2 * .14)}px ${F}`;
+      const fitS = Math.min(1, W2 * .92 / g.measureText(FAIR_SUB).width); g.save(); g.translate(W2 / 2, H2 * .72); g.scale(fitS, 1); g.fillText(FAIR_SUB, 0, 0); g.restore();
+      tex.needsUpdate = true; };
+    draw(); document.fonts?.ready.then(draw);
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshLambertMaterial({ map: tex, emissive: 0x333333 }));
+    ban.position.set(0, lv.h * .95, lv.dep / 2 + .08); lv.lg.add(ban);
+    [-1, 1].forEach(sd => box(.06, .06, .12, lam("#8a9096"), sd * bw / 2, lv.h * .95 + bh / 2, lv.dep / 2 + .06, lv.lg, false));   // 끈 고리
+  }
   if (lay.wing) {   // 본관 오른쪽 끝 벽돌 동
     const wh = y + .5; box(2.4, wh, dep0 + .8, lam(lay.wing), L / 2 + 1.2, wh / 2, 0, grp); box(2.6, .2, dep0 + 1, rimM, L / 2 + 1.2, wh + .1, 0, grp);
     for (let k = 0; k < Math.round(y / FH3); k++) box(1.4, .45, .04, lam("#b9d4e8"), L / 2 + 1.2, k * FH3 + .7, dep0 / 2 + .41, grp, false);

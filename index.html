@@ -264,7 +264,7 @@ nav.bottom button[aria-current="page"]{background:var(--blue);color:#fff;box-sha
   <header class="top">
     <div class="brand">
       <div class="mark" id="mark" aria-hidden="true">태성<br>관</div>
-      <div><h1 id="title">태성관 3층</h1><p>2026 태성고 동아리 발표회 · 12월 23일(수) 1~4교시</p></div>
+      <div><h1 id="title">태성관 3층</h1><p id="subtitle">2026 태성고 동아리 발표회 · 12월 23일(수) 1~4교시</p></div>
     </div>
     <div class="mode" role="group" aria-label="보기 방식">
       <button id="m-guide" aria-pressed="true">발표회 안내</button>
@@ -626,11 +626,14 @@ function floorClubs(fl){
 }
 function fullLoc(code){const [b,f]=locate(code);const fl=BUILDINGS[b].floors.find(x=>x.id===f);return `${b} ${fl.label} ${units(fl).filter(r=>r.code===code).map(r=>r.no).join("·")}`}
 function roomsOf(code){return units(curFloor()).filter(r=>r.code===code).map(r=>r.no).join("·")}
+// 발표회 제목(현수막과 같은 문구)
+const FAIR_TITLE = "탐구와 지식의 성장을 기록하다", FAIR_SUB = "2026 태성고 함께 묻고 함께 배우는 동아리 발표회", FAIR_WHEN = "12월 23일(수) 1~4교시";
 const placeName = ()=>{const fl=curFloor();return [state.bldg, fl.name].filter(Boolean).join(" ")};
 
 function renderChrome(){
   const B=BUILDINGS[state.bldg], fl=curFloor(), campus=state.view==="campus";
-  document.getElementById("title").textContent = campus ? "태성고 전경" : placeName();
+  document.getElementById("title").textContent = campus ? FAIR_TITLE : placeName();
+  document.getElementById("subtitle").innerHTML = `${campus ? FAIR_SUB : "2026 태성고 동아리 발표회"} · <span style="white-space:nowrap">${FAIR_WHEN}</span>`;
   const mk=document.getElementById("mark"); mk.innerHTML= campus ? `<img src="assets/logo.jpg" alt="태성고등학교">` : `${state.bldg.slice(0,2)}<br>${state.bldg.slice(2)}`; mk.style.background= campus ? "#fff" : B.roof;
   document.querySelector(".stage").classList.toggle("campus",campus);
   document.getElementById("bldgs").innerHTML = `<button class="chip" data-campus aria-pressed="${campus}">${campus?"전경":"← 전경"}</button>` + Object.entries(BUILDINGS).map(([k,v])=>{
@@ -920,6 +923,6 @@ let dragMoved=false;(()=>{const s=document.getElementById("mapscroll");let sx=nu
   addEventListener("pointerup",()=>{sx=null;s.classList.remove("dragging");setTimeout(()=>dragMoved=false,0)});})();
 centerMap();
 </script>
-<script type="module" src="campus3d.js?v=fcd1345e"></script>
+<script type="module" src="campus3d.js?v=ba677ad9"></script>
 </body>
 </html>
