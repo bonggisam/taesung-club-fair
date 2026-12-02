@@ -227,7 +227,21 @@ function textPlane(w, h, draw, parent = scene) {
 const TOWER_Z = -9.9;
 box(2.3, .3, 2.3, lam("#bdb4a3"), FX, 2.55, TOWER_Z); box(1.7, .75, 1.7, lam("#d9d1bf"), FX, 3.07, TOWER_Z); box(1.8, .08, 1.8, lam("#c2b8a4"), FX, 3.48, TOWER_Z);
 box(.42, 2.5, .42, lam("#efeae0"), FX, 4.77, TOWER_Z); box(.56, .12, .56, lam("#d9d1bf"), FX, 6.06, TOWER_Z);
-const spire = new THREE.Mesh(new THREE.ConeGeometry(.34, 1.15, 6), lam("#d2453a", { flatShading: true })); spire.position.set(FX, 6.68, TOWER_Z); spire.castShadow = true; scene.add(spire);
+// 꼭대기 횃불: 금색 손잡이(아래가 좁은 잔) + 테두리 + 일렁이는 불꽃
+const TORCH = new THREE.Group(); TORCH.position.set(FX, 6.12, TOWER_Z); scene.add(TORCH);
+{ const gold = lam("#c9a85a", { flatShading: true });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.3, .11, .72, 10), gold); cup.position.y = .36; cup.castShadow = true; TORCH.add(cup);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .08, 10), lam("#a8863f")); band.position.y = .3; TORCH.add(band);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.3, .045, 6, 18), gold); rim.rotation.x = Math.PI / 2; rim.position.y = .72; TORCH.add(rim); }
+const FLAME = new THREE.Group(); FLAME.position.y = .74; TORCH.add(FLAME);
+const flameMat = c => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: .6, flatShading: true });
+// 물방울 모양 불꽃(아래 둥글고 위로 갈라진 혀) 3겹 + 곁불 3갈래
+[[.3, "#e8532b", 1.25, 0], [.22, "#f59a2e", 1.15, .03], [.13, "#ffe27a", 1.05, .06]].forEach(([r, c, k, dz]) => {
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), flameMat(c)); ball.position.set(0, r * .9, dz); FLAME.add(ball);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(r * .98, r * 2.6 * k, 9), flameMat(c)); tip.position.set(0, r * .9 + r * 1.3 * k, dz); FLAME.add(tip); });
+[[.19, 0], [.15, 2.2], [.15, 4.2]].forEach(([r, a]) => {
+  const t = new THREE.Mesh(new THREE.ConeGeometry(r * .7, .55, 7), flameMat("#ee6a2c"));
+  t.position.set(Math.cos(a) * .16, .45, Math.sin(a) * .16); t.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); FLAME.add(t); });
 { const pl = textPlane(1.55, .62, (g, W, H, F) => {
     g.fillStyle = "#3b4a63"; g.fillRect(0, 0, W, H); g.strokeStyle = "#c9a85a"; g.lineWidth = H * .05; g.strokeRect(H * .05, H * .05, W - H * .1, H - H * .1);
     g.textAlign = "center"; g.textBaseline = "middle";
@@ -1317,7 +1331,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6); FLAME.scale.set(1 + Math.sin(now / 90) * .06, 1 + Math.sin(now / 130) * .12, 1 + Math.cos(now / 110) * .06); FLAME.rotation.y += dt * .8;
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
