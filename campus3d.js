@@ -105,6 +105,7 @@ function heightAt(x, z) {
   const r = roadInfo(x, z); if (r.d < 7) { const w = 1 - ss(2, 7, r.d); h = h * (1 - w) + r.y * w; }
   return h;
 }
+const GROUND = { geo: null };
 const grass = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
   g.fillStyle = "#ffffff"; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 1300; i++) { const v = 205 + rnd() * 50 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 2 + rnd() * 8, 0, 7); g.fill(); }
@@ -118,7 +119,7 @@ const grass = (() => { const c = document.createElement("canvas"); c.width = c.h
     tmpC.copy(cLawn).lerp(cSlope, ss(0, 10, d)).lerp(cFar, ss(25, 70, d)); col.push(tmpC.r, tmpC.g, tmpC.b);
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, lam("#fff", { map: grass, vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(geo, lam("#fff", { map: grass, vertexColors: true })); ground.receiveShadow = true; scene.add(ground); GROUND.geo = geo;
 }
 const PAVE = lam("#ebe3cf"), CURB = lam("#d6c9ab");
 // 교문에서 올라오는 오르막길
@@ -215,7 +216,17 @@ for (let k = 0; k < 9; k++) { const top = 2.4 * (k + .5) / 9; box(2.4, top, .48,
 { const r = box(.12, .12, 4.8, RAIL, 22.25, 1.6, -4.3, scene, false); r.rotation.x = -Math.atan2(2.4, 4.3); }
 box(2.7, 2.45, .5, STONE, 23.6, 1.22, -6.55);                                        // 본관 쪽 옹벽 (계단 ③ 동쪽)
 // 스탠드 위 나무 줄 · 신조탑 (본관 앞, 높은 지면)
-for (let i = 0; i < 9; i++) { const x = FX - 10 + i * 2.5; if (Math.abs(x - FX) < 1.8) continue; const t = new THREE.Mesh(new THREE.IcosahedronGeometry(.75, 0), lam("#5f9a45", { flatShading: true })); t.position.set(x, 4.3, -7.3); t.castShadow = true; scene.add(t); box(.14, 1.2, .14, lam("#8a6a45"), x, 3, -7.3); }
+// 교목 향나무: 구불구불한 줄기에 납작한 잎 뭉치가 비틀리며 위로 쌓인 모양
+const JUNI = [];
+function juniper(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, heightAt(x, z), z); g.rotation.y = rnd() * 6; g.scale.setScalar(s); scene.add(g);
+  const bark = lam("#6d4f36"), mat = lam("#46784f", { flatShading: true }); JUNI.push(mat);
+  [[.1, .15, 1.1, 0, .5, 0, .2], [.07, .1, 1, -.12, 1.35, .04, -.3], [.05, .07, .8, .05, 2.1, 0, .25]].forEach(([r1, r2, h, dx, y, dz, rz]) => {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 6), bark); t.position.set(dx, y, dz); t.rotation.z = rz; t.castShadow = true; g.add(t); });
+  [[.22, .7, .05, .55], [-.32, 1.1, -.12, .52], [.2, 1.5, .14, .5], [-.16, 1.9, -.02, .44], [.1, 2.3, -.08, .36], [-.04, 2.65, .02, .26]].forEach(([dx, dy, dz, r], i) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat); m.position.set(dx, dy, dz); m.scale.set(1.3, .72, 1.15); m.rotation.y = i * 1.3; m.castShadow = true; g.add(m); });
+}
+for (let i = 0; i < 9; i++) { const x = FX - 10 + i * 2.5; if (Math.abs(x - FX) < 1.8) continue; juniper(x, -7.4, 1.05 + (i % 3) * .08); }
 // 학교 상징탑(신조탑): 두 단 받침 + 흰 기둥 + 붉은 첨탑, 받침 앞면에 교훈 '정의 · 사랑 · 근로'
 function textPlane(w, h, draw, parent = scene) {
   const S = 220, c = document.createElement("canvas"); c.width = Math.round(w * S); c.height = Math.round(h * S);
@@ -323,6 +334,7 @@ for (let i = 0; i <= 26; i++) {
   const u = .04 + i / 26 * .9, p = roadCurve.getPointAt(u), tg = roadCurve.getTangentAt(u), nl = Math.hypot(tg.z, tg.x), nx = -tg.z / nl, nz = tg.x / nl;
   roadSide.push({ p, nx, nz, i });
 }
+let FLOWER_IM = null;
 const flowerPts = [], lampPts = [];
 for (let x = -14; x <= 21; x += 1.1) flowerPts.push([x, 20.2 + rnd() * 1.2]);   // 운동장 앞 진달래 비탈
 roadSide.forEach(({ p, nx, nz, i }) => {
@@ -333,7 +345,7 @@ roadSide.forEach(({ p, nx, nz, i }) => {
   const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.32, 0), lam("#ffffff", { flatShading: true }), flowerPts.length * 3);
   let n = 0; flowerPts.forEach(([x, z]) => { for (let k = 0; k < 3; k++) { const xx = x + (rnd() - .5) * .9, zz = z + (rnd() - .5) * .9;
     tm.compose(tp.set(xx, heightAt(xx, zz) + .25, zz), tq.identity(), ts.set(1, .8, 1)); fl.setMatrixAt(n, tm); fl.setColorAt(n++, new THREE.Color(["#e8588f", "#f28bb0", "#d9467d"][k])); } });
-  scene.add(fl);
+  scene.add(fl); FLOWER_IM = fl;
   lampPts.forEach(([x, z]) => { const y = heightAt(x, z); box(.1, 2.6, .1, lam("#4a4f55"), x, y + 1.3, z); const b = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), lam("#fff6d8", { emissive: "#fff1c0" })); b.position.set(x, y + 2.7, z); scene.add(b); });
 }
 
@@ -353,10 +365,10 @@ const TREE = {
   round: { geo: new THREE.IcosahedronGeometry(1.35, 0), y: 2.2, cols: ["#7aa857", "#86b35f", "#6c9b4c"] },
   ginkgo: { geo: new THREE.IcosahedronGeometry(1.25, 0), y: 2.3, cols: ["#e9c24a", "#f0cf5e", "#dcb23c"] },
 };
-const allTrunks = [];
+const allTrunks = [], TREE_IMS = {};
 Object.entries(kinds).forEach(([k, list]) => {
-  const T = TREE[k], im = new THREE.InstancedMesh(T.geo, lam("#ffffff", { flatShading: true }), list.length);
-  list.forEach(([x, z], i) => { const s = .8 + rnd() * .5; tm.compose(tp.set(x, heightAt(x, z) + T.y * s, z), tq.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), ts.set(s, s * (k === "round" ? .9 : 1), s)); im.setMatrixAt(i, tm);
+  const T = TREE[k], im = new THREE.InstancedMesh(T.geo, lam("#ffffff", { flatShading: true }), list.length); TREE_IMS[k] = { im, items: [] };
+  list.forEach(([x, z], i) => { const s = .8 + rnd() * .5, ry = rnd() * 6, sy = k === "round" ? .9 : 1; TREE_IMS[k].items.push([x, heightAt(x, z), z, s, ry, sy]); tm.compose(tp.set(x, heightAt(x, z) + T.y * s, z), tq.setFromEuler(new THREE.Euler(0, ry, 0)), ts.set(s, s * sy, s)); im.setMatrixAt(i, tm);
     im.setColorAt(i, new THREE.Color(T.cols[i % T.cols.length])); allTrunks.push([x, z, s, heightAt(x, z)]); });
   im.castShadow = true; scene.add(im);
 });
@@ -468,16 +480,17 @@ plane(240, 7, lam("#6fb6e0"), 10, TOWN_Y + .02, 96);
 plane(240, 1.2, lam("#9cc27a"), 10, TOWN_Y + .03, 91.9); plane(240, 1.2, lam("#9cc27a"), 10, TOWN_Y + .03, 100.1);
 
 /* ---------- 둥근 산 능선 ---------- */
+const HILLS = [];
 const HILL = ["#9db27a", "#a9bc85", "#8fa86c", "#b4c494", "#98ae74"];
 for (let i = 0; i < 16; i++) {
   const a = Math.PI * (1.05 + i / 15 * .9 + (rnd() - .5) * .05) , r = 120 + rnd() * 40;
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), lam(HILL[i % HILL.length], { flatShading: true }));
   const sx = 28 + rnd() * 26, sy = 14 + rnd() * 18 * (Math.sin(a) < -.6 ? 1.3 : .7);
-  m.scale.set(sx, sy, 22); m.position.set(Math.cos(a) * r * 1.2, -sy * .25, Math.sin(a) * r - 10); scene.add(m);
+  m.scale.set(sx, sy, 22); m.position.set(Math.cos(a) * r * 1.2, -sy * .25, Math.sin(a) * r - 10); scene.add(m); HILLS.push(m);
 }
 for (let i = 0; i < 8; i++) {   // 뒤쪽 낮은 언덕
   const a = rnd() * Math.PI * 2, r = 95 + rnd() * 25, m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), lam(HILL[(i + 2) % HILL.length], { flatShading: true }));
-  m.scale.set(22 + rnd() * 12, 7 + rnd() * 6, 16); m.position.set(Math.cos(a) * r * 1.25, -2, Math.sin(a) * r * .9); scene.add(m);
+  m.scale.set(22 + rnd() * 12, 7 + rnd() * 6, 16); m.position.set(Math.cos(a) * r * 1.25, -2, Math.sin(a) * r * .9); scene.add(m); HILLS.push(m);
 }
 
 /* ---------- 건물 ---------- */
@@ -1316,6 +1329,128 @@ function setHover(lv) {
   if (hovered) [2, 4].forEach(i => hovered.mats[i].emissive?.setHex(0));
   hovered = lv; if (lv) [2, 4].forEach(i => lv.mats[i].emissive?.setHex(0x26231a));
 }
+/* ---------- 계절 · 날씨 · 까치 · 개나리 ---------- */
+// 중학교 쪽 개나리 울타리 (주차장 가장자리 · 중학교 앞)
+const FORSY = [];
+{ const row = (x0, z0, x1, z1, st = .9) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / st)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n + (rnd() - .5) * .3, z = z0 + (z1 - z0) * i / n + (rnd() - .5) * .3; if (!inPark(x, z)) FORSY.push([x, z]); } };
+  row(-13.5, -28.9, -5.4, -28.9); row(21.4, -28.9, 25, -28.9); row(-5.4, -27.6, -5.4, -20.2); row(21.2, -27.6, 21.2, -20.2);
+  row(-4.2, -19.1, 4, -19.1); row(7, -19.1, 20.2, -19.1); row(-14.2, -34.6, 25, -34.6, 1.1); }
+const forsyIm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.42, 0), lam("#ffffff", { flatShading: true }), FORSY.length * 2);
+const FORSY_ITEMS = []; FORSY.forEach(([x, z]) => { for (let k = 0; k < 2; k++) FORSY_ITEMS.push([x + (k - .5) * .35, heightAt(x, z) + .32 + k * .1, z + (rnd() - .5) * .25, .85 + rnd() * .35, rnd() * 6]); });
+forsyIm.castShadow = true; scene.add(forsyIm);
+
+// 계절별 색 (나무 · 꽃 · 개나리 · 땅 · 산)
+const SEA = {
+  spring: { name: "봄", cone: ["#6a9a4c", "#77a553", "#5f8f45"], round: ["#f4c2d2", "#9bc96a", "#f8d6e1", "#8cc063", "#a6d073"], ginkgo: ["#a9cf63", "#b6d66f", "#9cc458"],
+    flower: ["#e8588f", "#f28bb0", "#d9467d"], forsy: ["#f7d02c", "#f3c21a", "#fadf5a"], ground: ["#c4dd98", "#97b86c", "#a9c27f"], hill: HILL, juni: "#46784f" },
+  summer: { name: "여름", cone: ["#4f7f3a", "#5a8a40", "#46733a"], round: ["#5e9a42", "#6aa64b", "#548e3c"], ginkgo: ["#6ea548", "#79ad50", "#64983f"],
+    flower: ["#5f9a45", "#6aa64b", "#e8588f"], forsy: ["#6fa24a", "#7aac52", "#66984a"], ground: ["#a6cf74", "#78a552", "#8ab463"], hill: ["#7fa65a", "#8bb066", "#729c50", "#93b56e", "#7ba256"], juni: "#3d6d47" },
+  autumn: { name: "가을", cone: ["#5a7f40", "#66884a", "#4f7438"], round: ["#d9562e", "#e98a2e", "#c9402c", "#e3b23c", "#b8552e"], ginkgo: ["#f2cc3e", "#f5d75a", "#e6b92e"],
+    flower: ["#a8553a", "#b7683e", "#96503a"], forsy: ["#a8a54a", "#c2a640", "#9c9a48"], ground: ["#d3c98a", "#b59f5f", "#bfa96a"], hill: ["#c79a55", "#b9843f", "#a8853f", "#d0a660", "#b47a42"], juni: "#40694a" },
+  winter: { name: "겨울", bare: true, cone: ["#4a6b45", "#56774f", "#43633f"], round: ["#8c7b69", "#7f705f", "#968572"], ginkgo: ["#8c7b69", "#7f705f", "#968572"],
+    flower: ["#8a6a52", "#7d604a", "#94735a"], forsy: ["#8b7458", "#7d684f", "#93806a"], ground: ["#cdc5a6", "#aea585", "#b8af90"], hill: ["#a99f86", "#b3a990", "#9c937c", "#bab199", "#a49a82"], juni: "#3e644a" },
+};
+const WEATHER = {
+  clear: { name: "맑음", sky: ["#8fbde3", "#cfe3ee", "#edf1de"], fog: "#e2ebe0", far: 270, hemi: 1.35, sun: 2.2, cloud: "#ffffff", clouds: 5 },
+  cloud: { name: "구름", sky: ["#a9b6c1", "#d2d9de", "#e6e8e2"], fog: "#d9ddda", far: 250, hemi: 1.55, sun: 1.0, cloud: "#f3f4f5", clouds: 18 },
+  rain: { name: "비", sky: ["#7c8792", "#a9b2b8", "#c8ccca"], fog: "#b7bec0", far: 190, hemi: 1.3, sun: .55, cloud: "#8f989f", clouds: 18 },
+  snow: { name: "눈", sky: ["#b9c4cd", "#dce2e7", "#f0f2f3"], fog: "#e6eaec", far: 210, hemi: 1.6, sun: .8, cloud: "#dfe4e8", clouds: 15 },
+};
+const hemiLight = scene.children.find(o => o.isHemisphereLight);
+
+// 구름
+const cloudMat = new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#666", flatShading: true, transparent: true, opacity: .93 });
+const CLOUDS = [];
+for (let i = 0; i < 18; i++) {
+  const g = new THREE.Group(), n = 4 + (rnd() * 3 | 0);
+  for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cloudMat); m.position.set((k - n / 2) * 2.3 + rnd(), rnd() * 1.3, (rnd() - .5) * 2.6); m.scale.setScalar(2.1 + rnd() * 1.7); g.add(m); }
+  const a = rnd() * Math.PI * 2, r = 48 + rnd() * 70;
+  g.position.set(Math.cos(a) * r, 30 + rnd() * 16, Math.sin(a) * r * .8 - 20); g.scale.y = .7; g.userData.v = .8 + rnd() * 1.2; scene.add(g); CLOUDS.push(g);
+}
+// 비 (빗줄기) · 눈 (눈송이)
+const RAIN_N = 2400, rainPos = new Float32Array(RAIN_N * 6), rainD = [];
+for (let i = 0; i < RAIN_N; i++) rainD.push([(rnd() - .5) * 120, rnd() * 55, (rnd() - .5) * 120]);
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: "#c9d5df", transparent: true, opacity: .6 })); rain.frustumCulled = false; scene.add(rain);
+const SNOW_N = 2600, snowPos = new Float32Array(SNOW_N * 3), snowD = [];
+for (let i = 0; i < SNOW_N; i++) snowD.push([(rnd() - .5) * 120, rnd() * 50, (rnd() - .5) * 120, rnd() * 6]);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+const flake = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d"); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: .5, map: flake, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; scene.add(snowPts);
+
+// 까치: 검은 머리·등, 흰 배·어깨, 길고 푸른빛 꼬리
+const MAGPIES = [];
+{ const blk = lam("#15181d"), blu = lam("#22385c"), wht = lam("#f6f6f2");
+  const mk = () => { const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), blk); body.scale.set(.95, .85, 1.6); b.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), wht); belly.scale.set(1.05, .75, 1.05); belly.position.set(0, -.06, -.05); b.add(belly);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), blk); head.position.set(0, .07, .34); b.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(.04, .15, 5), blk); beak.rotation.x = Math.PI / 2; beak.position.set(0, .06, .5); b.add(beak);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(.13, .03, .6), blu); tail.position.set(0, .02, -.58); tail.rotation.x = -.08; b.add(tail);
+    const wings = [-1, 1].map(sd => { const p = new THREE.Group(); p.position.set(sd * .14, .08, .02); b.add(p);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(.52, .03, .3), blk); w.position.x = sd * .26; p.add(w);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(.22, .035, .13), wht); s.position.set(sd * .2, .004, .04); p.add(s);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(.2, .032, .24), blu); tip.position.set(sd * .58, 0, -.02); p.add(tip); return p; });
+    g.scale.setScalar(1.35); scene.add(g); return { g, b, wings }; };
+  // [중심 x, z, 반지름, 높이, 빠르기, 처음 각도, 무리 안 간격]
+  [[6, -12, 22, 13, .22, 0, 0], [6, -12, 22, 13, .22, .09, 1], [-18, -20, 14, 10, -.3, 2, 0], [16, -30, 16, 15, .26, 4, 0], [16, -30, 16, 15, .26, 4.1, 1], [-2, 6, 26, 11, -.18, 1, 0]]
+    .forEach(([cx, cz, r, h, v, a0, side]) => MAGPIES.push({ ...mk(), cx, cz, r, h, v, a: a0, side, ph: rnd() * 10 })); }
+const mp = new THREE.Vector3();
+function updateMagpies(t, dt) {
+  MAGPIES.forEach(M => { M.a += M.v * dt;
+    const at = a => mp.set(M.cx + Math.cos(a) * (M.r + M.side * 1.6), M.h + Math.sin(a * 2 + M.ph) * 1.8 + M.side * .6, M.cz + Math.sin(a) * M.r * .75);
+    at(M.a); M.g.position.copy(mp); at(M.a + Math.sign(M.v) * .05); M.g.lookAt(mp);
+    const glide = Math.sin(t * .6 + M.ph) > .55, f = glide ? .12 : Math.sin(t * 15 + M.ph) * .75;
+    M.wings[0].rotation.z = -f; M.wings[1].rotation.z = f; M.b.rotation.z = -Math.sign(M.v) * .25; M.b.position.y = glide ? 0 : Math.sin(t * 15 + M.ph) * .04; });
+}
+
+// 선택 상태 (처음엔 오늘 날짜의 계절, 맑음 · 이 기기에 기억)
+const monthSeason = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][new Date().getMonth()];
+const sky = (() => { try { const s = JSON.parse(localStorage.getItem("ts-sky") || "{}"); return { season: SEA[s.season] ? s.season : monthSeason(), weather: WEATHER[s.weather] ? s.weather : "clear" }; } catch { return { season: monthSeason(), weather: "clear" }; } })();
+const SNOWC = new THREE.Color("#f3f6f8"), tc = new THREE.Color(), eul = new THREE.Euler();
+function applySky() {
+  const S = SEA[sky.season], W = WEATHER[sky.weather], snow = sky.weather === "snow", wet = sky.weather === "rain";
+  const tint = (hex, k = .5) => { tc.set(hex); if (snow) tc.lerp(SNOWC, k); else if (wet) tc.multiplyScalar(.9); return tc; };
+  // 하늘 · 안개 · 빛
+  { const c = scene.background.image, g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256); W.sky.forEach((s, i) => gr.addColorStop(i / 2, s)); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); scene.background.needsUpdate = true; }
+  scene.fog.color.set(W.fog); scene.fog.far = W.far; hemiLight.intensity = W.hemi; sun.intensity = W.sun;
+  cloudMat.color.set(W.cloud); cloudMat.emissive.set(sky.weather === "rain" ? "#222" : "#666"); CLOUDS.forEach((c, i) => c.visible = i < W.clouds);
+  rain.visible = wet; snowPts.visible = snow;
+  // 나무
+  Object.entries(TREE_IMS).forEach(([k, T]) => { const cols = S[k], bare = S.bare && k !== "cone";
+    T.items.forEach(([x, y, z, s, ry, sy], i) => { const f = bare ? .72 : 1; tm.compose(tp.set(x, y + TREE[k].y * s * (bare ? .9 : 1), z), tq.setFromEuler(eul.set(0, ry, 0)), ts.set(s * f, s * sy * f, s * f));
+      T.im.setMatrixAt(i, tm); T.im.setColorAt(i, tint(cols[i % cols.length], bare ? .6 : .5)); });
+    T.im.instanceMatrix.needsUpdate = true; T.im.instanceColor.needsUpdate = true; });
+  // 진달래 · 개나리 · 향나무
+  if (FLOWER_IM) { FLOWER_IM.visible = !S.bare || snow; for (let i = 0; i < FLOWER_IM.count; i++) FLOWER_IM.setColorAt(i, tint(S.flower[i % 3], .7)); FLOWER_IM.instanceColor.needsUpdate = true; }
+  FORSY_ITEMS.forEach(([x, y, z, s, ry], i) => { const f = S.bare ? .75 : 1; tm.compose(tp.set(x, y - (1 - f) * .2, z), tq.setFromEuler(eul.set(0, ry, 0)), ts.set(1.35 * s * f, .8 * s * f, 1.1 * s * f)); forsyIm.setMatrixAt(i, tm); forsyIm.setColorAt(i, tint(S.forsy[i % 3], .6)); });
+  forsyIm.instanceMatrix.needsUpdate = true; forsyIm.instanceColor.needsUpdate = true;
+  JUNI.forEach(m => m.color.copy(tint(S.juni, .45)));
+  // 땅 · 산
+  { const geo = GROUND.geo, pos = geo.attributes.position, col = geo.attributes.color, G = snow ? ["#f3f5f7", "#e6ebef", "#edf1f4"] : S.ground, a = new THREE.Color(G[0]), b = new THREE.Color(G[1]), c = new THREE.Color(G[2]);
+    if (wet) [a, b, c].forEach(x => x.multiplyScalar(.88));
+    for (let i = 0; i < pos.count; i++) { const d = outsideDist(pos.getX(i), pos.getZ(i)); tc.copy(a).lerp(b, ss(0, 10, d)).lerp(c, ss(25, 70, d)); col.setXYZ(i, tc.r, tc.g, tc.b); }
+    col.needsUpdate = true; }
+  HILLS.forEach((m, i) => m.material.color.set(snow ? ["#eef1f3", "#e3e8ec", "#f3f5f6", "#e7ebee", "#eceff1"][i % 5] : S.hill[i % S.hill.length]));
+  SKY_UI.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === sky[b.dataset.k]));
+}
+const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${{ spring: "🌸", summer: "🌿", autumn: "🍁", winter: "⛄" }[k]} ${s.name}</button>`).join("")}</div>`
+  + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${{ clear: "☀️", cloud: "☁️", rain: "🌧️", snow: "❄️" }[k]} ${w.name}</button>`).join("")}</div>`);
+SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; try { localStorage.setItem("ts-sky", JSON.stringify(sky)); } catch {} applySky(); });
+["pointerdown", "wheel", "touchstart"].forEach(ev => SKY_UI.addEventListener(ev, e => e.stopPropagation()));
+host.appendChild(SKY_UI);
+applySky();
+function updateSky(t, dt) {
+  CLOUDS.forEach((c, i) => { c.visible = i < WEATHER[sky.weather].clouds && c.position.distanceTo(camera.position) > 28; c.position.x += c.userData.v * dt; if (c.position.x > 150) c.position.x = -150; });   // 카메라 가까운 구름은 숨김
+  const T = controls.target;
+  if (rain.visible) { for (let i = 0; i < RAIN_N; i++) { const d = rainD[i]; d[1] -= 42 * dt; if (d[1] < 0) d[1] += 55; const x = T.x + d[0], y = T.y - 6 + d[1], z = T.z + d[2], j = i * 6;
+    rainPos[j] = x; rainPos[j + 1] = y; rainPos[j + 2] = z; rainPos[j + 3] = x + .12; rainPos[j + 4] = y - 1.1; rainPos[j + 5] = z + .08; } rainGeo.attributes.position.needsUpdate = true; }
+  if (snowPts.visible) { for (let i = 0; i < SNOW_N; i++) { const d = snowD[i]; d[1] -= 2.4 * dt; if (d[1] < 0) d[1] += 50; const j = i * 3;
+    snowPos[j] = T.x + d[0] + Math.sin(t * .8 + d[3]) * .8; snowPos[j + 1] = T.y - 6 + d[1]; snowPos[j + 2] = T.z + d[2] + Math.cos(t * .6 + d[3]) * .6; } snowGeo.attributes.position.needsUpdate = true; }
+  updateMagpies(t, dt);
+}
+
 /* ---------- 그리기 ---------- */
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -1331,7 +1466,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6); FLAME.scale.set(1 + Math.sin(now / 90) * .06, 1 + Math.sin(now / 130) * .12, 1 + Math.cos(now / 110) * .06); FLAME.rotation.y += dt * .8;
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6); FLAME.scale.set(1 + Math.sin(now / 90) * .06, 1 + Math.sin(now / 130) * .12, 1 + Math.cos(now / 110) * .06); FLAME.rotation.y += dt * .8;
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
