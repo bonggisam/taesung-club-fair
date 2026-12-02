@@ -216,8 +216,41 @@ for (let k = 0; k < 9; k++) { const top = 2.4 * (k + .5) / 9; box(2.4, top, .48,
 box(2.7, 2.45, .5, STONE, 23.6, 1.22, -6.55);                                        // 본관 쪽 옹벽 (계단 ③ 동쪽)
 // 스탠드 위 나무 줄 · 신조탑 (본관 앞, 높은 지면)
 for (let i = 0; i < 9; i++) { const x = FX - 10 + i * 2.5; if (Math.abs(x - FX) < 1.8) continue; const t = new THREE.Mesh(new THREE.IcosahedronGeometry(.75, 0), lam("#5f9a45", { flatShading: true })); t.position.set(x, 4.3, -7.3); t.castShadow = true; scene.add(t); box(.14, 1.2, .14, lam("#8a6a45"), x, 3, -7.3); }
-box(1.6, .45, 1.6, lam("#bdb4a3"), FX, 2.62, -9.9); box(.4, 2.4, .4, lam("#efeae0"), FX, 4.05, -9.9);
-const spire = new THREE.Mesh(new THREE.ConeGeometry(.32, 1.1, 6), lam("#d2453a", { flatShading: true })); spire.position.set(FX, 5.8, -9.9); spire.castShadow = true; scene.add(spire);
+// 학교 상징탑(신조탑): 두 단 받침 + 흰 기둥 + 붉은 첨탑, 받침 앞면에 교훈 '정의 · 사랑 · 근로'
+function textPlane(w, h, draw, parent = scene) {
+  const S = 220, c = document.createElement("canvas"); c.width = Math.round(w * S); c.height = Math.round(h * S);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const run = () => { draw(c.getContext("2d"), c.width, c.height, '"IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif'); tex.needsUpdate = true; };
+  run(); document.fonts?.ready.then(run);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, emissive: 0x222222 })); parent.add(m); return m;
+}
+const TOWER_Z = -9.9;
+box(2.3, .3, 2.3, lam("#bdb4a3"), FX, 2.55, TOWER_Z); box(1.7, .75, 1.7, lam("#d9d1bf"), FX, 3.07, TOWER_Z); box(1.8, .08, 1.8, lam("#c2b8a4"), FX, 3.48, TOWER_Z);
+box(.42, 2.5, .42, lam("#efeae0"), FX, 4.77, TOWER_Z); box(.56, .12, .56, lam("#d9d1bf"), FX, 6.06, TOWER_Z);
+const spire = new THREE.Mesh(new THREE.ConeGeometry(.34, 1.15, 6), lam("#d2453a", { flatShading: true })); spire.position.set(FX, 6.68, TOWER_Z); spire.castShadow = true; scene.add(spire);
+{ const pl = textPlane(1.55, .62, (g, W, H, F) => {
+    g.fillStyle = "#3b4a63"; g.fillRect(0, 0, W, H); g.strokeStyle = "#c9a85a"; g.lineWidth = H * .05; g.strokeRect(H * .05, H * .05, W - H * .1, H - H * .1);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "#e9d9a8"; g.font = `600 ${Math.round(H * .17)}px ${F}`; g.fillText("교 훈", W / 2, H * .27);
+    g.fillStyle = "#ffffff"; g.font = `800 ${Math.round(H * .34)}px ${F}`; g.fillText("정의 · 사랑 · 근로", W / 2, H * .63); });
+  pl.position.set(FX, 3.07, TOWER_Z + .855); }
+// 태성 3C 현판: 탑 기둥 앞에 세운 판 — 세 개의 C(입체)와 정의롭게 창조 · 사랑으로 연결 · 성실하게 도전
+{
+  const C3 = [["Create", "정의롭게 창조하자", "#2b60ab"], ["Connect", "사랑으로 연결하자", "#e0566b"], ["Challenge", "성실하게 도전하자", "#f0a52e"]];
+  const PZ = TOWER_Z + .24, BW = 1.7, BH = 1.95, BY = 4.72;
+  box(BW + .08, BH + .08, .06, lam("#c9a85a"), FX, BY, PZ - .02);
+  const board = textPlane(BW, BH, (g, W, H, F) => {
+    g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W, H); g.textBaseline = "middle";
+    C3.forEach(([en, ko, col], i) => { const y = H * (i + .5) / 3;
+      g.fillStyle = col; g.font = `800 ${Math.round(H * .1)}px ${F}`; g.textAlign = "left"; g.fillText(en, W * .36, y - H * .045);
+      g.fillStyle = "#3a3a3a"; g.font = `600 ${Math.round(H * .062)}px ${F}`; g.fillText(ko, W * .36, y + H * .06); });
+    g.fillStyle = "#3b4a63"; g.fillRect(0, 0, W, H * .012); g.fillRect(0, H * .988, W, H * .012); });
+  board.position.set(FX, BY, PZ + .02);
+  C3.forEach(([, , col], i) => {
+    const c = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 10, 28, Math.PI * 1.5), lam(col));
+    c.rotation.z = Math.PI * .25; c.position.set(FX - BW / 2 + .34, BY + BH / 2 - BH * (i + .5) / 3, PZ + .09); c.castShadow = true; scene.add(c);
+  });
+}
 
 /* ---------- 신관·강당 높은 지면: 옹벽 + 신관과 강당 사이에서 운동장으로 내려오는 계단 ---------- */
 box(3.4, 2.45, .5, STONE, -10.9, 1.22, -6.45);   // 정의관 앞은 지층 벽면이 곧 옹벽                                    // 신관 앞 옹벽 (운동장과 거의 붙음, 신관 끝까지)
