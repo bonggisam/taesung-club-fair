@@ -43,11 +43,13 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 500);
 camera.position.copy(HOME.pos);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.tgt);
-controls.enableDamping = true;
-controls.maxPolarAngle = 1.38;
-controls.minDistance = 8;
-controls.maxDistance = 120;
+controls.enableDamping = true; controls.dampingFactor = .09;
+controls.maxPolarAngle = 1.3; controls.minPolarAngle = .2;   // 땅 밑이나 바로 위에서 내려다보는 각도로는 안 넘어감
+controls.minDistance = 6;
+controls.maxDistance = 110;
 controls.screenSpacePanning = false;
+controls.rotateSpeed = .55; controls.zoomSpeed = .8; controls.panSpeed = .9;   // 천천히, 부드럽게
+controls.zoomToCursor = true;   // 휠을 굴리면 마우스가 가리키는 곳으로 다가감
 
 scene.add(new THREE.HemisphereLight("#f4f8ff", "#a7b886", 1.35));
 const sun = new THREE.DirectionalLight("#fff1d6", 2.2);
@@ -1453,6 +1455,38 @@ function updateSky(t, dt) {
   updateMagpies(t, dt);
 }
 
+
+/* ---------- 쉬운 조작: 버튼(돌리기 · 확대 · 처음으로) · 두 번 눌러 다가가기 · 캠퍼스 밖으로 안 나감 ---------- */
+const NAV = el("b3-nav", `<button data-nav="left" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기">↺</button><button data-nav="in" aria-label="가까이" title="가까이">+</button><button data-nav="out" aria-label="멀리" title="멀리">−</button><button data-nav="right" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기">↻</button><button data-nav="home" aria-label="처음 화면" title="처음 화면">⌂</button>`);
+host.appendChild(NAV);
+let navHold = null;
+const navStop = () => { navHold = null; };
+NAV.addEventListener("pointerdown", e => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+  if (b.dataset.nav === "home") { if (focus) setFocus(null); else flyTo(home().pos.clone(), home().tgt.clone()); return; }
+  tween = null; navHold = b.dataset.nav; });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => NAV.addEventListener(ev, navStop)); window.addEventListener("pointerup", navStop);
+["wheel", "touchstart", "click"].forEach(ev => NAV.addEventListener(ev, e => e.stopPropagation()));
+const navV = new THREE.Vector3();
+function updateNav(dt) {
+  if (!navHold) return;
+  navV.subVectors(camera.position, controls.target);
+  if (navHold === "left" || navHold === "right") navV.applyAxisAngle(THREE.Object3D.DEFAULT_UP, (navHold === "left" ? -1 : 1) * dt * .9);
+  else navV.setLength(THREE.MathUtils.clamp(navV.length() * (navHold === "in" ? 1 - dt * 1.1 : 1 + dt * 1.1), controls.minDistance, controls.maxDistance));
+  camera.position.copy(controls.target).add(navV);
+}
+// 두 번 누르면 그 자리로 부드럽게 다가감
+const dblRay = new THREE.Raycaster();
+renderer.domElement.addEventListener("dblclick", e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  dblRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const h = dblRay.intersectObjects(scene.children, true).find(h => h.object.visible && !h.object.isPoints && !h.object.isLineSegments && h.distance < 200);
+  if (!h) return;
+  const off = camera.position.clone().sub(controls.target), d = Math.max(controls.minDistance + 2, off.length() * .5);
+  flyTo(h.point.clone().add(off.setLength(d)), h.point.clone(), 650);
+});
+// 화면을 옮기다 캠퍼스 밖으로 멀리 나가지 않게
+const BOUND = new THREE.Box3(new THREE.Vector3(-45, -4, -55), new THREE.Vector3(42, 10, 32)), bv = new THREE.Vector3();
+function clampTarget() { bv.copy(controls.target); BOUND.clampPoint(controls.target, controls.target); bv.sub(controls.target); if (bv.lengthSq()) camera.position.sub(bv); }
 /* ---------- 그리기 ---------- */
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -1468,7 +1502,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
@@ -1488,7 +1522,7 @@ function loop(now) {
       lv.pill.style.opacity = hide ? 0 : 1; lv.pill.style.pointerEvents = hide ? "none" : "auto"; }
     if (lv.roof) lv.lg.children.forEach(o => { if (o.isCSS2DObject) o.element.style.opacity = lv.op < .3 ? 0 : 1; });
   }));
-  controls.update();
+  controls.update(); clampTarget();
   renderer.render(scene, camera);
   labels.render(scene, camera);
 }

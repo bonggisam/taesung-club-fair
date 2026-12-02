@@ -102,6 +102,11 @@ g.cell:focus-visible rect,g.flabel:focus-visible rect{stroke:var(--blue);stroke-
 .b3-sky button{border:0;background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);min-height:32px;cursor:pointer;white-space:nowrap}
 .b3-sky button.on{background:var(--blue);color:#fff}
 @media (max-width:600px){.b3-sky{left:6px;bottom:6px;gap:4px}.b3-sky button{font-size:11.5px;padding:4px 7px;min-height:30px}}
+.b3-nav{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;background:rgba(255,253,246,.93);padding:4px;border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,.15);z-index:2;touch-action:none;user-select:none}
+.b3-nav button{width:38px;height:38px;border:0;border-radius:10px;background:#f1ecdc;font:inherit;font-size:22px;font-weight:700;color:var(--ink);cursor:pointer;display:grid;place-items:center;line-height:1}
+.b3-nav button:hover{background:#e6dfc9}.b3-nav button:active{background:var(--blue);color:#fff}
+.b3-nav button[data-nav=home]{font-size:20px}
+@media (max-width:600px){.b3-nav{right:6px;bottom:6px;flex-direction:column}.b3-nav button{width:34px;height:34px;font-size:17px}}
 .b3-tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:5px 10px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:3;white-space:nowrap}
 .b3-tip.on{opacity:1}
 .b3-tip.list{white-space:normal;width:250px;background:rgba(255,253,246,.98);color:var(--ink);padding:12px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(40,40,10,.22);font-size:13px}
@@ -651,7 +656,7 @@ function renderChrome(){
     `<span id="hint" style="color:var(--ink);font-weight:600"></span>` + cats.map(c=>`<span><i style="background:${CAT[c]}"></i>${c}</span>`).join("") +
     (state.mode==="guide" ? `<span><i class="dot"></i>시간이 정해진 발표·공연</span>` : `<span><b style="background:#2b2a26;color:#fff;border-radius:4px;padding:0 4px;font-size:10px;margin-right:5px">360</b>교실 360°·사진·영상 보기</span>`);
   const where = fl.layout==="hall" ? "구역" : "교실";
-  document.getElementById("hint").textContent = campus ? (window.Campus3D ? "끌어서 돌려 보고 · 층을 누르면 위층이 들려 교실이 보여요" : "옆으로 돌려 보며 · 교실을 누르면 소개, 층 번호를 누르면 층 지도")
+  document.getElementById("hint").textContent = campus ? (window.Campus3D ? (matchMedia("(pointer:coarse)").matches ? "한 손가락으로 돌리고 · 두 손가락으로 확대 · 층을 누르면 교실이 보여요" : "끌어서 돌리기 · 오른쪽 버튼 끌기로 옮기기 · 휠로 확대 · 두 번 눌러 다가가기 · 층을 누르면 교실이 보여요") : "옆으로 돌려 보며 · 교실을 누르면 소개, 층 번호를 누르면 층 지도")
     : (innerWidth<860&&fl.layout!=="hall"?"옆으로 밀어 보고, ":"")+(state.mode==="guide" ? `${where}을 누르면 소개가 열려요` : `${where}을 누르면 그날의 기록이 열려요`);
   document.getElementById("list-title").textContent = campus ? `전체 동아리 ${codes.length}곳` : `${placeName()} · 동아리 ${codes.length}곳`;
   document.getElementById("cards").innerHTML = codes.map(code=>{const c=CLUBS[code];return `
@@ -928,6 +933,6 @@ let dragMoved=false;(()=>{const s=document.getElementById("mapscroll");let sx=nu
   addEventListener("pointerup",()=>{sx=null;s.classList.remove("dragging");setTimeout(()=>dragMoved=false,0)});})();
 centerMap();
 </script>
-<script type="module" src="campus3d.js?v=a8f1e857"></script>
+<script type="module" src="campus3d.js?v=fa4c27c1"></script>
 </body>
 </html>
