@@ -938,6 +938,15 @@ function makeTaesamRaw(look = {}) {
   });
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(.16, .04, .04), black); bridge.position.set(0, HY + .05, FZ0 + .08); g.add(bridge);
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 4, 10, Math.PI), black); mouth.rotation.z = Math.PI; mouth.position.set(.05, HY - .27, FZ0 + .01); g.add(mouth);
+  if (L.girl) {   // 여학생: 교복 치마 + 긴 머리(또는 묶은 머리)
+    const sk = tmat(L.skirt || '#2b3a63'), skirt = new THREE.Mesh(new THREE.CylinderGeometry(.56, .7, .42, 8), sk); skirt.position.y = .66; g.add(skirt);
+    const pl = tmat('#ffffff'); [-.3, 0, .3].forEach(x => { const ln = new THREE.Mesh(new THREE.BoxGeometry(.03, .42, .02), pl); ln.position.set(x, .66, .62); g.add(ln); });
+    if (L.pony) { const t = new THREE.Mesh(new THREE.ConeGeometry(.28, 1.1, 6), hairM); t.position.set(0, HY + .15, -.85); t.rotation.x = -.35; g.add(t);
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(.14, .05, 5, 10), tmat(L.tie || '#e0413a')); tie.position.set(0, HY + .55, -.72); g.add(tie); }
+    else { const back = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.25, .32), hairM); back.position.set(0, HY - .25, -.62); g.add(back);
+      [-1, 1].forEach(sd => { const sh = new THREE.Mesh(new THREE.BoxGeometry(.22, 1.0, .9), hairM); sh.position.set(sd * .74, HY - .1, -.1); g.add(sh); }); }
+    if (L.pin) { const pin = new THREE.Mesh(new THREE.BoxGeometry(.3, .08, .06), tmat(L.pin)); pin.position.set(.42, HY + .5, .58); pin.rotation.z = .3; g.add(pin); }
+  }
   return { g, legs, arms };
 }
 // 같은 재료끼리 합치기 (그리기 횟수 줄이기)
@@ -953,6 +962,10 @@ const LOOKS = {
   varsity: { hair: '#7a1f2b', side: '#c97a86', dot: '#7a1f2b', jacket: '#5e1822', shoe: '#8a2433' },   // 자주 머리 태삼씨
   keeperA: { jacket: '#e2a72e', shoe: '#2f6fd6' },                                                      // 파랑팀 골키퍼 (노란 점퍼)
   keeperB: { hair: '#7a1f2b', side: '#c97a86', dot: '#7a1f2b', jacket: '#2f8f4a', shoe: '#8a2433' },  // 자주팀 골키퍼 (초록 점퍼)
+  girl1: { girl: true, hair: '#2a211c', side: '#4a3a30', dot: '#2a211c', jacket: '#1f2c63', pants: '#2a2a33', shoe: '#3a3a44', pin: '#f28bb0' },
+  girl2: { girl: true, pony: true, hair: '#3b2a20', side: '#6a5040', dot: '#3b2a20', jacket: '#1f2c63', pants: '#f0d2bd', shoe: '#2f2f38', tie: '#f2b81f' },
+  girl3: { girl: true, hair: '#1d1a1a', side: '#3a3434', dot: '#1d1a1a', jacket: '#5e1822', skirt: '#3a2a2e', pants: '#2a2a33', shoe: '#8a2433' },
+  girl4: { girl: true, pony: true, hair: '#5a3a28', side: '#8a6450', dot: '#5a3a28', jacket: '#e9e1cf', skirt: '#2b3a63', pants: '#f0d2bd', shoe: '#3563b5', tie: '#2f7be0' },   // 크림색 카디건
 };
 const PROTO = {};
 function protoOf(kind) {
@@ -1411,8 +1424,7 @@ function updateMagpies(t, dt) {
 }
 
 // 선택 상태 (처음엔 오늘 날짜의 계절, 맑음 · 이 기기에 기억)
-const monthSeason = () => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][new Date().getMonth()];
-const sky = (() => { try { const s = JSON.parse(localStorage.getItem("ts-sky") || "{}"); return { season: SEA[s.season] ? s.season : monthSeason(), weather: WEATHER[s.weather] ? s.weather : "clear" }; } catch { return { season: monthSeason(), weather: "clear" }; } })();
+const sky = (() => { try { const s = JSON.parse(localStorage.getItem("ts-sky2") || "{}"); return { season: SEA[s.season] ? s.season : "winter", weather: WEATHER[s.weather] ? s.weather : "snow" }; } catch { return { season: "winter", weather: "snow" }; } })();   // 기본: 눈 오는 겨울 (발표회 12월)
 const SNOWC = new THREE.Color("#f3f6f8"), tc = new THREE.Color(), eul = new THREE.Euler();
 function applySky() {
   const S = SEA[sky.season], W = WEATHER[sky.weather], snow = sky.weather === "snow", wet = sky.weather === "rain";
@@ -1442,7 +1454,7 @@ function applySky() {
 }
 const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${{ spring: "🌸", summer: "🌿", autumn: "🍁", winter: "⛄" }[k]} ${s.name}</button>`).join("")}</div>`
   + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${{ clear: "☀️", cloud: "☁️", rain: "🌧️", snow: "❄️" }[k]} ${w.name}</button>`).join("")}</div>`);
-SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; try { localStorage.setItem("ts-sky", JSON.stringify(sky)); } catch {} applySky(); });
+SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; try { localStorage.setItem("ts-sky2", JSON.stringify(sky)); } catch {} applySky(); });
 ["pointerdown", "wheel", "touchstart"].forEach(ev => SKY_UI.addEventListener(ev, e => e.stopPropagation()));
 host.appendChild(SKY_UI);
 applySky();
@@ -1486,7 +1498,7 @@ renderer.domElement.addEventListener("dblclick", e => {
   flyTo(h.point.clone().add(off.setLength(d)), h.point.clone(), 650);
 });
 // 화면을 옮기다 캠퍼스 밖으로 멀리 나가지 않게
-const BOUND = new THREE.Box3(new THREE.Vector3(-45, -4, -55), new THREE.Vector3(42, 10, 32)), bv = new THREE.Vector3();
+const BOUND = new THREE.Box3(new THREE.Vector3(-45, -8, -55), new THREE.Vector3(42, 10, 40)), bv = new THREE.Vector3();
 function clampTarget() { bv.copy(controls.target); BOUND.clampPoint(controls.target, controls.target); bv.sub(controls.target); if (bv.lengthSq()) camera.position.sub(bv); }
 /* ---------- 교문 왼쪽 언덕 눈썰매 (겨울이나 눈 올 때) ---------- */
 const SLEDS = { root: new THREE.Group(), kids: [] };
@@ -1556,6 +1568,48 @@ function updateSleds(t, dt) {
   });
 }
 
+/* ---------- 교문 앞 큰길 버스 승강장 + 여학생 7명 ---------- */
+const BUS = { x: 37.6, z: 37.7, girls: [] };
+{
+  const y = TOWN_Y + .08, g = new THREE.Group(); g.position.set(BUS.x, y, BUS.z); scene.add(g);   // 앞(+z)이 찻길
+  const frame = lam("#3d4a5c"), glass = lam("#cfe6f3", { transparent: true, opacity: .45 }), roofM = lam("#2f6fd6");
+  box(3.4, .06, 1.3, lam("#bfb8a8"), 0, .03, .1, g);                       // 바닥
+  [-1.6, 1.6].forEach(x => box(.07, 1.25, .07, frame, x, .66, -.45, g));   // 기둥
+  [-1.6, 1.6].forEach(x => box(.07, 1.25, .07, frame, x, .66, .55, g));
+  box(3.6, .08, 1.35, roofM, 0, 1.32, .05, g);                             // 지붕
+  box(3.6, .14, .06, lam("#ffffff"), 0, 1.24, .72, g);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(3.15, .95, .03), glass); back.position.set(0, .72, -.46); g.add(back);
+  [-1.6, 1.6].forEach(x => { const sd = new THREE.Mesh(new THREE.BoxGeometry(.03, .8, .85), glass); sd.position.set(x, .75, .05); g.add(sd); });
+  box(1.9, .05, .3, lam("#b5835a"), -.3, .3, -.22, g); [-1.1, .5].forEach(x => box(.05, .28, .26, frame, x, .15, -.22, g));   // 의자
+  // 노선 안내판
+  const sign = canvasTex(1.5, .5, (gg, cc) => { gg.fillStyle = "#2f6fd6"; gg.fillRect(0, 0, cc.width, cc.height); gg.fillStyle = "#fff"; gg.textAlign = "center";
+    gg.font = `700 ${PX * .17}px "IBM Plex Sans KR"`; gg.fillText("태성고등학교 앞", cc.width / 2, cc.height * .45); gg.font = `500 ${PX * .1}px "IBM Plex Sans KR"`; gg.fillText("버스 정류장 · BUS STOP", cc.width / 2, cc.height * .8); });
+  const sm = lam("#fff", { map: sign });
+  [1, -1].forEach(f => { const pn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .5), sm); pn.position.set(.6, 1.6, .05 + f * .02); if (f < 0) pn.rotation.y = Math.PI; g.add(pn); });
+  box(.06, .32, .06, frame, .6, 1.42, .05, g);
+  // 정류장 기둥 표지
+  box(.06, 1.7, .06, frame, 2.2, .85, .55, g);
+  const bt = canvasTex(.42, .42, (gg, cc) => { gg.fillStyle = "#2f6fd6"; gg.beginPath(); gg.arc(cc.width / 2, cc.height / 2, cc.width / 2 - 2, 0, 7); gg.fill(); gg.fillStyle = "#fff"; gg.textAlign = "center"; gg.font = `800 ${PX * .12}px "IBM Plex Sans KR"`; gg.fillText("BUS", cc.width / 2, cc.height * .62); });
+  [1, -1].forEach(f => { const d = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), lam("#fff", { map: bt, transparent: true })); d.position.set(2.2, 1.6, .55 + f * .04); if (f < 0) d.rotation.y = Math.PI; g.add(d); });
+  // 여학생 7명: 2명은 의자에 앉고, 5명은 서서 이야기 (1명은 휴대폰)
+  const SPOT = [["girl1", -.85, -.2, "sit"], ["girl2", .05, -.2, "sit"], ["girl3", -1.15, .45, "talk"], ["girl4", -.45, .65, "talk"], ["girl1", 1.0, .35, "phone"], ["girl2", 1.55, .95, "talk"], ["girl3", .7, 1.1, "wave"]];
+  SPOT.forEach(([kind, dx, dz, act], i) => {
+    const st = makeStudent(kind); scene.remove(st); g.add(st); st.position.set(dx, act === "sit" ? .33 - st.userData.legs[0].position.y * PERSON : .06, dz);
+    if (act === "phone") { const ph = new THREE.Mesh(new THREE.BoxGeometry(.26, .42, .05), lam("#222a33")); ph.position.set(0, -.95, .18); st.userData.arms[1].add(ph); }
+    BUS.girls.push({ g: st, act, ph: i * 1.3, base: st.position.y });
+  });
+  const cx = .2, cz = 3.2;   // 서 있는 아이들은 찻길(버스 오는 쪽)을 보며 서로 몸을 기울여 이야기
+  BUS.girls.forEach(G => { if (G.act === "sit") G.g.rotation.y = 0; else G.g.rotation.y = Math.atan2(cx - G.g.position.x, cz - G.g.position.z) + (G.act === "phone" ? .9 : 0); });
+}
+function updateBusStop(t) {
+  BUS.girls.forEach(G => { const u = G.g.userData, s = Math.sin(t * 2 + G.ph);
+    if (G.act === "sit") { u.legs.forEach((l, j) => l.rotation.x = -1.5 + (j ? s : -s) * .12); u.arms.forEach(a => a.rotation.x = -.3); u.up.rotation.z = s * .04; }
+    else if (G.act === "phone") { u.arms[1].rotation.x = -1.25; u.arms[0].rotation.x = -.2; u.up.rotation.x = .08; }
+    else if (G.act === "wave") { u.arms[0].rotation.x = 0; u.arms[1].rotation.x = Math.sin(t * .7 + G.ph) > .3 ? -2.8 + Math.sin(t * 9) * .25 : 0; }
+    else { u.arms[0].rotation.x = Math.max(0, Math.sin(t * 1.3 + G.ph)) * -.7; u.up.rotation.z = Math.sin(t * 1.6 + G.ph) * .05; G.g.position.y = G.base + Math.max(0, Math.sin(t * 5 + G.ph)) * .02 * (Math.sin(t * .5 + G.ph) > .4); }
+  });
+}
+
 /* ---------- 그리기 ---------- */
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -1571,7 +1625,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateSleds(now / 1000, dt); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateSleds(now / 1000, dt); updateBusStop(now / 1000); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
@@ -1606,4 +1660,5 @@ window.Campus3D = {
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));
+
 
