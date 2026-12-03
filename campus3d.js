@@ -1401,6 +1401,18 @@ const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new
 const flake = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d"); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
 const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: .5, map: flake, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; scene.add(snowPts);
+// 봄 벚꽃잎 · 가을 낙엽 (빙글빙글 돌며 날림)
+const FALL_N = 1300, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
+for (let i = 0; i < FALL_N; i++) fallD.push({ x: (rnd() - .5) * 90, y: rnd() * 34, z: (rnd() - .5) * 90, a: rnd() * 6, b: rnd() * 6, sp: .6 + rnd() * .8, w: .5 + rnd() });
+FALL.frustumCulled = false; FALL.visible = false; scene.add(FALL);
+const FALL_COL = { spring: ["#ffb7cf", "#ff9fbf", "#ffc9da", "#f78fb3"], autumn: ["#e07b2e", "#c9472f", "#e9b23a", "#a8553a", "#d9952f"] };
+let fallKind = "";
+// 여름 무지개 (학교 뒤 하늘)
+const RAINBOW = new THREE.Group();
+["#ff4d4d", "#ff9f40", "#ffe04d", "#5fd16a", "#4da3ff", "#5a62d6", "#a45ad6"].forEach((c, i) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(34 - i * 1.1, .58, 6, 80, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .42, depthWrite: false, fog: false }));
+  RAINBOW.add(m); });
+RAINBOW.position.set(-6, -23, -85); RAINBOW.visible = false; scene.add(RAINBOW);
 
 // 까치: 검은 머리·등, 흰 배·어깨, 길고 푸른빛 꼬리
 const MAGPIES = [];
@@ -1439,6 +1451,10 @@ function applySky() {
   scene.fog.color.set(W.fog); scene.fog.far = W.far; hemiLight.intensity = W.hemi; sun.intensity = W.sun;
   cloudMat.color.set(W.cloud); cloudMat.emissive.set(sky.weather === "rain" ? "#222" : "#666"); CLOUDS.forEach((c, i) => c.visible = i < W.clouds);
   rain.visible = wet; snowPts.visible = snow;
+  // 계절 날림: 봄 벚꽃잎 · 가을 낙엽 (비 올 땐 쉼), 여름 무지개 (맑음·구름)
+  fallKind = !wet && (sky.season === "spring" || sky.season === "autumn") ? sky.season : ""; FALL.visible = !!fallKind;
+  if (fallKind) { const C = FALL_COL[fallKind]; for (let i = 0; i < FALL_N; i++) FALL.setColorAt(i, tc.set(C[i % C.length])); FALL.instanceColor.needsUpdate = true; }
+  RAINBOW.visible = sky.season === "summer" && (sky.weather === "clear" || sky.weather === "cloud");
   // 나무
   Object.entries(TREE_IMS).forEach(([k, T]) => { const cols = S[k], bare = S.bare && k !== "cone";
     T.items.forEach(([x, y, z, s, ry, sy], i) => { const f = bare ? .72 : 1; tm.compose(tp.set(x, y + TREE[k].y * s * (bare ? .9 : 1), z), tq.setFromEuler(eul.set(0, ry, 0)), ts.set(s * f, s * sy * f, s * f));
@@ -1459,7 +1475,8 @@ function applySky() {
 }
 const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${{ spring: "🌸", summer: "🌿", autumn: "🍁", winter: "⛄" }[k]} ${s.name}</button>`).join("")}</div>`
   + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${{ clear: "☀️", cloud: "☁️", rain: "🌧️", snow: "❄️" }[k]} ${w.name}</button>`).join("")}</div>`);
-SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; try { localStorage.setItem("ts-sky2", JSON.stringify(sky)); } catch {} applySky(); });
+SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; if (b.dataset.k === "season") sky.weather = b.dataset.v === "winter" ? "snow" : sky.weather === "snow" ? "clear" : sky.weather;   // 겨울은 눈이 기본
+  try { localStorage.setItem("ts-sky2", JSON.stringify(sky)); } catch {} applySky(); });
 ["pointerdown", "wheel", "touchstart"].forEach(ev => SKY_UI.addEventListener(ev, e => e.stopPropagation()));
 host.appendChild(SKY_UI);
 applySky();
@@ -1470,6 +1487,10 @@ function updateSky(t, dt) {
     rainPos[j] = x; rainPos[j + 1] = y; rainPos[j + 2] = z; rainPos[j + 3] = x + .12; rainPos[j + 4] = y - 1.1; rainPos[j + 5] = z + .08; } rainGeo.attributes.position.needsUpdate = true; }
   if (snowPts.visible) { for (let i = 0; i < SNOW_N; i++) { const d = snowD[i]; d[1] -= 2.4 * dt; if (d[1] < 0) d[1] += 50; const j = i * 3;
     snowPos[j] = T.x + d[0] + Math.sin(t * .8 + d[3]) * .8; snowPos[j + 1] = T.y - 6 + d[1]; snowPos[j + 2] = T.z + d[2] + Math.cos(t * .6 + d[3]) * .6; } snowGeo.attributes.position.needsUpdate = true; }
+  if (FALL.visible) { const leaf = fallKind === "autumn", fs = leaf ? 3.4 : 2.5, sp = leaf ? 1.5 : 1.1;
+    for (let i = 0; i < FALL_N; i++) { const d = fallD[i]; d.y -= d.sp * sp * dt; if (d.y < 0) d.y += 34; d.a += dt * d.w * 2.2; d.b += dt * d.w * 1.4;
+      tm.compose(tp.set(T.x + d.x + Math.sin(t * .7 + d.a) * 1.4, T.y - 4 + d.y, T.z + d.z + Math.cos(t * .5 + d.b) * 1.1), tq.setFromEuler(eul.set(d.a, d.b, d.a * .5)), ts.set(fs, leaf ? fs * .7 : fs * .8, fs)); FALL.setMatrixAt(i, tm); }
+    FALL.instanceMatrix.needsUpdate = true; }
   updateMagpies(t, dt);
 }
 
@@ -1665,6 +1686,7 @@ window.Campus3D = {
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));
+
 
 
 
