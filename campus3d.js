@@ -454,14 +454,19 @@ function shop(x, z, w, fl, color, face, sign) {
     c2.fillStyle = "#cfe3ef"; c2.fillRect(k * .2, c.height - k * 1.05, c.width - k * .4, k * .85);      // 1층 유리
     for (let r = 1; r < fl; r++) for (let k2 = 0; k2 < Math.max(2, Math.round(w / 1.6)); k2++) { const n = Math.max(2, Math.round(w / 1.6)), ww = c.width / n;
       c2.fillStyle = "rgba(200,222,236,.95)"; c2.fillRect(k2 * ww + ww * .18, c.height - (r + 1) * k * 1.15 + k * .3, ww * .64, k * .55); }
-    if (sign) { c2.fillStyle = sign[1]; c2.fillRect(k * .2, c.height - k * 1.45, c.width - k * .4, k * .4); c2.fillStyle = "#fff"; c2.font = `700 ${k * .32}px "IBM Plex Sans KR"`; c2.textAlign = "center"; c2.fillText(sign[0], c.width / 2, c.height - k * 1.15); }
+    if (sign && sign[3]) {   // 편의점: 유리창 안 진열대 + 문
+      for (let q = 0; q < 3; q++) { c2.fillStyle = ["#f2b81f", "#e0413a", "#33a35a"][q]; for (let j = 0; j < 7; j++) c2.fillRect(k * (.5 + j * .62), c.height - k * (.42 + q * .2), k * .44, k * .09); }
+      c2.fillStyle = "#7d8a96"; c2.fillRect(c.width / 2 - k * .35, c.height - k * 1.0, k * .7, k * .8); c2.fillStyle = "#dcecf5"; c2.fillRect(c.width / 2 - k * .3, c.height - k * .95, k * .6, k * .72);
+      c2.fillStyle = "#fff"; c2.font = `600 ${k * .12}px "IBM Plex Sans KR"`; c2.textAlign = "center"; c2.fillText("24시간", c.width / 2, c.height - k * .75); }
+    if (sign) { c2.fillStyle = sign[1]; c2.fillRect(k * .2, c.height - k * 1.45, c.width - k * .4, k * .4); if (sign[2]) { c2.fillStyle = sign[2]; c2.fillRect(k * .2, c.height - k * 1.1, c.width - k * .4, k * .06); }
+      c2.fillStyle = "#fff"; c2.font = `${sign[3] ? 800 : 700} ${k * .32}px "IBM Plex Sans KR"`; c2.textAlign = "center"; c2.fillText(sign[0], c.width / 2, c.height - k * 1.15); }
   });
   const side = lam(shade(color, -.1)), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, lam(shade(color, -.25)), side, lam("#fff", { map: ft }), side]);
   m.position.y = h / 2; m.castShadow = m.receiveShadow = true; g.add(m);
 }
 {
   const PAL = ["#e9e1d3", "#d8c3a5", "#c9d6df", "#efe6cf", "#d5b9a3", "#bfcbd6", "#e3d5c0"];
-  const near = [[-58, 6, 3], [-50, 5.5, 2], [-42, 6.5, 4, ["타이어프로", "#d23b32"]], [-34, 5, 3], [-26, 6, 2, ["GS25", "#1f7fd1"]], [-18.5, 5.5, 3], [-10, 6, 4], [-2, 5, 2], [6, 6, 3], [14, 5.5, 2], [38, 6, 3, ["기아", "#05141f"]], [46, 5.5, 2], [54, 6.5, 4], [63, 6, 3]];
+  const near = [[-58, 6, 3], [-50, 5.5, 2], [-42, 6.5, 4, ["타이어프로", "#d23b32"]], [-34, 5, 3], [-26, 6, 2, ["GS25", "#1f7fd1"]], [-18.5, 5.5, 3], [-10, 6, 4], [-2, 5, 2], [6, 6, 3], [14, 5.5, 2], [38, 6, 3, ["CU", "#652f8d", "#a6ce39", true]], [46, 5.5, 2], [54, 6.5, 4], [63, 6, 3]];
   const far = [[-56, 6, 3], [-47, 7, 2], [-38, 5.5, 4], [-29, 6, 3, ["복가부대찌개", "#c9553f"]], [-20, 6.5, 2], [-11, 5.5, 3], [-2, 6, 4], [7, 7, 3, ["다이소", "#d6262e"]], [17, 6, 2], [26, 5.5, 3, ["GS25", "#1f7fd1"]], [35, 6.5, 2], [44, 6, 3], [53, 6, 2]];
   near.forEach(([x, w, fl, s], i) => shop(x, AVE_Z - AVE_W / 2 - 4.6, w, fl, PAL[i % PAL.length], 1, s));
   far.forEach(([x, w, fl, s], i) => shop(x, AVE_Z + AVE_W / 2 + 4.6, w, fl, PAL[(i + 3) % PAL.length], -1, s));
@@ -1569,7 +1574,7 @@ function updateSleds(t, dt) {
 }
 
 /* ---------- 교문 앞 큰길 버스 승강장 + 여학생 7명 ---------- */
-const BUS = { x: 37.6, z: 37.7, girls: [] };
+const BUS = { x: 34.8, z: 37.7, girls: [] };   // 교문 길이 큰길과 만나는 곳 바로 옆 (뒤는 CU 편의점)
 {
   const y = TOWN_Y + .08, g = new THREE.Group(); g.position.set(BUS.x, y, BUS.z); scene.add(g);   // 앞(+z)이 찻길
   const frame = lam("#3d4a5c"), glass = lam("#cfe6f3", { transparent: true, opacity: .45 }), roofM = lam("#2f6fd6");
@@ -1660,5 +1665,6 @@ window.Campus3D = {
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));
+
 
 
