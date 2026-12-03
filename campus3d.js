@@ -333,6 +333,7 @@ gableHut(34.6, -5.4, 3, 1.15, 2, "#eef0f2", "#3b78c4");                   // 주
 /* ---------- 은행나무 길 · 보라 꽃 · 가로등 ---------- */
 // 주차장 자리(나무·꽃을 심지 않음)
 const PARK_RECTS = [[28, 36, -22.5, -7.5], [-4.5, 20.5, -27.8, -19.8], [-8, 19, -43.6, -35.6], [-25, -17, -25.6, -15.6], [-21, -17, -11, 2]], inPark = (x, z) => PARK_RECTS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+const SLED = { x0: 15.6, x1: 21, z0: 23.2, z1: 31.4 };   // 교문 왼쪽 언덕 눈썰매장(겨울·눈 올 때)
 const roadSide = [];
 for (let i = 0; i <= 26; i++) {
   const u = .04 + i / 26 * .9, p = roadCurve.getPointAt(u), tg = roadCurve.getTangentAt(u), nl = Math.hypot(tg.z, tg.x), nx = -tg.z / nl, nz = tg.x / nl;
@@ -358,7 +359,7 @@ const spots = [];
 roadSide.forEach(({ p, nx, nz, i }) => { if (i % 2 === 0) [[p.x + nx * 3.6, p.z + nz * 3.6], [p.x - nx * 3.6, p.z - nz * 3.6]].forEach(([x, z]) => { if (!inPark(x, z)) spots.push([x, z, "ginkgo"]); }); });
 for (let i = 0; i < 520; i++) {
   const x = (rnd() - .5) * 300, z = (rnd() - .5) * 300 - 10, d = outsideDist(x, z);
-  if (d < 3 || roadInfo(x, z).d < 5.5 || Math.hypot(x, z) > 165 || (z > 30 && Math.abs(x) < 110)) continue;
+  if (d < 3 || roadInfo(x, z).d < 5.5 || (x > SLED.x0 - 1.5 && x < SLED.x1 + 1.5 && z > SLED.z0 + .8) || Math.hypot(x, z) > 165 || (z > 30 && Math.abs(x) < 110)) continue;
   spots.push([x, z, d < 14 ? (rnd() < .5 ? "round" : "cone") : (rnd() < .6 ? "cone" : "round")]);
 }
 [[-37, 16], [-38, 6], [37, 12], [37, -4], [-36, -30], [-36, -42], [36, -44], [-16, -46], [12, -46], [-24, 18], [-6, 17], [4, 17.5], [12, -26], [-24, -26]].forEach(([x, z], i) => { if (!inPark(x, z)) spots.push([x, z, i % 3 ? "round" : "ginkgo"]); });
@@ -1487,6 +1488,74 @@ renderer.domElement.addEventListener("dblclick", e => {
 // 화면을 옮기다 캠퍼스 밖으로 멀리 나가지 않게
 const BOUND = new THREE.Box3(new THREE.Vector3(-45, -4, -55), new THREE.Vector3(42, 10, 32)), bv = new THREE.Vector3();
 function clampTarget() { bv.copy(controls.target); BOUND.clampPoint(controls.target, controls.target); bv.sub(controls.target); if (bv.lengthSq()) camera.position.sub(bv); }
+/* ---------- 교문 왼쪽 언덕 눈썰매 (겨울이나 눈 올 때) ---------- */
+const SLEDS = { root: new THREE.Group(), kids: [] };
+scene.add(SLEDS.root);
+{
+  // 눈 덮인 썰매 비탈 (가장자리가 흐린 흰 띠)
+  const tex = canvasTex(1, 4, (g, c) => { const gr = g.createLinearGradient(0, 0, c.width, 0); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(.18, "rgba(255,255,255,1)"); gr.addColorStop(.82, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); const gv = g.createLinearGradient(0, 0, 0, c.height); gv.addColorStop(0, "rgba(255,255,255,1)"); gv.addColorStop(.06, "rgba(255,255,255,0)"); gv.addColorStop(.94, "rgba(255,255,255,0)"); gv.addColorStop(1, "rgba(255,255,255,1)");
+    g.globalCompositeOperation = "destination-out"; g.fillStyle = gv; g.fillRect(0, 0, c.width, c.height); });
+  const W = SLED.x1 - SLED.x0 + 2.4, cx = (SLED.x0 + SLED.x1) / 2, NX = 12, NZ = 48, v = [], uv = [], idx = [];
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const x = cx - W / 2 + W * i / NX, z = SLED.z0 - 1.2 + (SLED.z1 - SLED.z0 + 1.6) * j / NZ; v.push(x, heightAt(x, z) + .06, z); uv.push(i / NX, 1 - j / NZ); }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const snowRun = new THREE.Mesh(geo, lam("#eef3f7", { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); snowRun.receiveShadow = true; SLEDS.root.add(snowRun);
+  // 아이들 + 썰매
+  const SC = ["#e0413a", "#2f7be0", "#f2b81f", "#33a35a", "#e0413a"], HATS = ["#2f4fa8", "#e0413a", "#33a35a", "#f28bb0", "#f2b81f"];
+  const lanes = [16.2, 17.6, 19, 20.4, 18.3];
+  lanes.forEach((lx, i) => {
+    const sled = new THREE.Group();
+    const sm = lam(SC[i]);
+    box(.5, .07, .95, sm, 0, .05, 0, sled);
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .5, 10, 1, false, 0, Math.PI), sm); nose.rotation.z = Math.PI / 2; nose.rotation.y = Math.PI; nose.position.set(0, .16, .47); sled.add(nose);
+    box(.5, .16, .05, sm, 0, .14, -.46, sled);   // 등받이 턱
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(.18, .012, 4, 12, Math.PI), lam("#f4f1e8")); rope.position.set(0, .2, .6); rope.rotation.x = Math.PI / 2; sled.add(rope);
+    const kid = makeStudent(i % 2 ? "varsity" : "vest"); scene.remove(kid); sled.add(kid);
+    // 털모자 + 목도리
+    const hat = new THREE.Group(), hm = lam(HATS[i]); kid.add(hat);
+    const bb = new THREE.Box3().setFromObject(protoOf(i % 2 ? "varsity" : "vest")); const top = bb.max.y;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hm); cap.scale.set(1, .8, 1); cap.position.y = top - .62; hat.add(cap);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(.32, 8, 6), lam("#ffffff")); pom.position.y = top + .15; hat.add(pom);
+    SLEDS.root.add(sled);
+    const hip = kid.userData.legs[0].position.y * PERSON;
+    SLEDS.kids.push({ sled, kid, hip, x: lx, st: ["ride", "climb", "ready", "climb", "ride"][i], u: [.1, .35, 0, .8, .55][i], v: 0, wait: 0, ph: i * 1.7, wz: 0 });
+  });
+}
+function sledPose(k, sit) {
+  const u = k.kid.userData;
+  if (sit) { u.legs.forEach(l => l.rotation.x = -1.45); u.arms[0].rotation.x = -.6; u.arms[1].rotation.x = -.6; k.kid.position.set(0, .09 - k.hip, -.12); k.kid.rotation.set(0, 0, 0); }
+}
+function updateSleds(t, dt) {
+  const on = sky.season === "winter" || sky.weather === "snow"; SLEDS.root.visible = on; if (!on) return;
+  const L = SLED.z1 - SLED.z0;
+  SLEDS.kids.forEach(k => {
+    const s = k.sled;
+    if (k.st === "ride") {   // 비탈 위에서 아래로 미끄러짐
+      k.v = Math.min(k.v + dt * .16, .42); k.u += k.v * dt;
+      const z = SLED.z0 + k.u * L, wob = Math.sin(t * 2.2 + k.ph) * .25 * k.u;
+      const h0 = heightAt(k.x + wob, z), h1 = heightAt(k.x + wob, z + .4);
+      s.position.set(k.x + wob, h0 + .02, z); s.rotation.set(Math.atan2(h0 - h1, .4), Math.cos(t * 2.2 + k.ph) * .2 * k.u, Math.sin(t * 2.2 + k.ph) * .06);
+      sledPose(k, true); k.kid.userData.arms.forEach((a, j) => a.rotation.x = -2.6 + Math.sin(t * 9 + j) * .15 * (k.u > .3));   // 신나서 두 팔 번쩍
+      if (k.u >= 1) { k.st = "stop"; k.wait = 1 + Math.random(); }
+    } else if (k.st === "stop") {   // 아래에서 잠깐 멈춤
+      s.rotation.x *= .9; k.wait -= dt; sledPose(k, true);
+      if (k.wait <= 0) { k.st = "climb"; k.kid.position.set(0, 0, 0); }
+    } else if (k.st === "climb") {   // 썰매를 끌고 옆길로 다시 올라감
+      k.u -= dt * .07; const z = SLED.z0 + Math.max(k.u, 0) * L, x = k.x + .55;
+      const h0 = heightAt(x, z), h1 = heightAt(x, z - .4);
+      s.position.set(x, h0 + .02, z + .9); s.rotation.set(Math.atan2(h0 - h1, .4) * .3, Math.PI, 0);
+      // 아이는 썰매 앞에서 걸어감 (썰매 기준 좌표)
+      const kd = k.kid; kd.position.set(0, (heightAt(x, z - .8) - h0), .8); kd.rotation.set(-Math.atan2(h1 - h0, .4) * .3, 0, 0);
+      swing(kd, Math.sin(t * 8 + k.ph), .5); kd.userData.arms[0].rotation.x = -.9;
+      if (k.u <= 0) { k.st = "ready"; k.wait = .6 + Math.random() * 1.2; k.u = 0; k.v = 0; }
+    } else {   // 맨 위에서 앉아 출발 준비
+      k.wait -= dt; const h0 = heightAt(k.x, SLED.z0); s.position.set(k.x, h0 + .02, SLED.z0); s.rotation.set(0, 0, 0); sledPose(k, true);
+      if (k.wait <= 0) k.st = "ride";
+    }
+  });
+}
+
 /* ---------- 그리기 ---------- */
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -1502,7 +1571,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateSleds(now / 1000, dt); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
@@ -1537,3 +1606,4 @@ window.Campus3D = {
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));
+
