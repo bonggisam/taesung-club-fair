@@ -1402,7 +1402,7 @@ const flake = (() => { const c = document.createElement("canvas"); c.width = c.h
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
 const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: .5, map: flake, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; scene.add(snowPts);
 // 봄 벚꽃잎 · 가을 낙엽 (빙글빙글 돌며 날림)
-const FALL_N = 700, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
+const FALL_N = 350, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
 for (let i = 0; i < FALL_N; i++) fallD.push({ x: (rnd() - .5) * 90, y: rnd() * 34, z: (rnd() - .5) * 90, a: rnd() * 6, b: rnd() * 6, sp: .6 + rnd() * .8, w: .5 + rnd() });
 FALL.frustumCulled = false; FALL.visible = false; scene.add(FALL);
 const FALL_COL = { spring: ["#ffb7cf", "#ff9fbf", "#ffc9da", "#f78fb3"], autumn: ["#e07b2e", "#c9472f", "#e9b23a", "#a8553a", "#d9952f"] };
