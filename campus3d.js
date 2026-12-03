@@ -1364,8 +1364,8 @@ forsyIm.castShadow = true; scene.add(forsyIm);
 
 // 계절별 색 (나무 · 꽃 · 개나리 · 땅 · 산)
 const SEA = {
-  spring: { name: "봄", cone: ["#6a9a4c", "#77a553", "#5f8f45"], round: ["#f4c2d2", "#9bc96a", "#f8d6e1", "#8cc063", "#a6d073"], ginkgo: ["#a9cf63", "#b6d66f", "#9cc458"],
-    flower: ["#e8588f", "#f28bb0", "#d9467d"], forsy: ["#f7d02c", "#f3c21a", "#fadf5a"], ground: ["#c4dd98", "#97b86c", "#a9c27f"], hill: HILL, juni: "#46784f" },
+  spring: { name: "봄", cone: ["#6a9a4c", "#77a553", "#5f8f45"], round: ["#f7a8c6", "#ffc4da", "#9bc96a", "#f590b8", "#ffd2e2"], ginkgo: ["#e8e05a", "#f2d63c", "#dbe468"],   // 벚꽃 분홍 + 은행잎 연노랑
+    flower: ["#ff4f98", "#ff86bd", "#f0388a"], forsy: ["#ffd51a", "#ffe23f", "#fbc80c"], ground: ["#cde39a", "#a3bf6c", "#b5c97f"], hill: ["#e7aac4", "#a9bf78", "#ecd76a", "#f0b9cf", "#b3c67f"], juni: "#46784f" },   // 산도 진달래 분홍 · 개나리 노랑
   summer: { name: "여름", cone: ["#4f7f3a", "#5a8a40", "#46733a"], round: ["#5e9a42", "#6aa64b", "#548e3c"], ginkgo: ["#6ea548", "#79ad50", "#64983f"],
     flower: ["#5f9a45", "#6aa64b", "#e8588f"], forsy: ["#6fa24a", "#7aac52", "#66984a"], ground: ["#a6cf74", "#78a552", "#8ab463"], hill: ["#7fa65a", "#8bb066", "#729c50", "#93b56e", "#7ba256"], juni: "#3d6d47" },
   autumn: { name: "가을", cone: ["#5a7f40", "#66884a", "#4f7438"], round: ["#d9562e", "#e98a2e", "#c9402c", "#e3b23c", "#b8552e"], ginkgo: ["#f2cc3e", "#f5d75a", "#e6b92e"],
