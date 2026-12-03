@@ -166,6 +166,10 @@ plane(40.5, 23.5, lam("#dcc497"), 3.75, .015, 6.2);                           //
 const fieldTex = canvasTex(28, 15, (g, c) => {
   const cw = c.width, ch = c.height, m = PX * .5;
   for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? "#3fae4a" : "#36a142"; g.fillRect(i * cw / 14, 0, cw / 14 + 1, ch); }
+  // 잔디에 길게 새긴 학교 이름 (잔디 깎은 무늬처럼 연하게)
+  { const word = "TAESUNG", span = cw * .74, step = span / (word.length - 1), x0 = (cw - span) / 2;
+    g.font = `900 ${ch * .34}px "IBM Plex Sans KR", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(255,255,255,.32)"; [...word].forEach((ch2, i) => g.fillText(ch2, x0 + i * step, ch * .52)); }
   g.strokeStyle = "#fff"; g.lineWidth = 6; g.strokeRect(m, m, cw - 2 * m, ch - 2 * m);
   g.beginPath(); g.moveTo(cw / 2, m); g.lineTo(cw / 2, ch - m); g.stroke();
   g.beginPath(); g.arc(cw / 2, ch / 2, ch * .16, 0, 7); g.stroke();
@@ -1686,6 +1690,7 @@ window.Campus3D = {
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));
+
 
 
 
