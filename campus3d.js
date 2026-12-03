@@ -1402,7 +1402,7 @@ const flake = (() => { const c = document.createElement("canvas"); c.width = c.h
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
 const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: .5, map: flake, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; scene.add(snowPts);
 // 봄 벚꽃잎 · 가을 낙엽 (빙글빙글 돌며 날림)
-const FALL_N = 1300, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
+const FALL_N = 2400, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
 for (let i = 0; i < FALL_N; i++) fallD.push({ x: (rnd() - .5) * 90, y: rnd() * 34, z: (rnd() - .5) * 90, a: rnd() * 6, b: rnd() * 6, sp: .6 + rnd() * .8, w: .5 + rnd() });
 FALL.frustumCulled = false; FALL.visible = false; scene.add(FALL);
 const FALL_COL = { spring: ["#ffb7cf", "#ff9fbf", "#ffc9da", "#f78fb3"], autumn: ["#e07b2e", "#c9472f", "#e9b23a", "#a8553a", "#d9952f"] };
@@ -1487,7 +1487,7 @@ function updateSky(t, dt) {
     rainPos[j] = x; rainPos[j + 1] = y; rainPos[j + 2] = z; rainPos[j + 3] = x + .12; rainPos[j + 4] = y - 1.1; rainPos[j + 5] = z + .08; } rainGeo.attributes.position.needsUpdate = true; }
   if (snowPts.visible) { for (let i = 0; i < SNOW_N; i++) { const d = snowD[i]; d[1] -= 2.4 * dt; if (d[1] < 0) d[1] += 50; const j = i * 3;
     snowPos[j] = T.x + d[0] + Math.sin(t * .8 + d[3]) * .8; snowPos[j + 1] = T.y - 6 + d[1]; snowPos[j + 2] = T.z + d[2] + Math.cos(t * .6 + d[3]) * .6; } snowGeo.attributes.position.needsUpdate = true; }
-  if (FALL.visible) { const leaf = fallKind === "autumn", fs = leaf ? 3.4 : 2.5, sp = leaf ? 1.5 : 1.1;
+  if (FALL.visible) { const leaf = fallKind === "autumn", fs = leaf ? 3.4 : 1.1, sp = leaf ? 1.5 : 1.1;
     for (let i = 0; i < FALL_N; i++) { const d = fallD[i]; d.y -= d.sp * sp * dt; if (d.y < 0) d.y += 34; d.a += dt * d.w * 2.2; d.b += dt * d.w * 1.4;
       tm.compose(tp.set(T.x + d.x + Math.sin(t * .7 + d.a) * 1.4, T.y - 4 + d.y, T.z + d.z + Math.cos(t * .5 + d.b) * 1.1), tq.setFromEuler(eul.set(d.a, d.b, d.a * .5)), ts.set(fs, leaf ? fs * .7 : fs * .8, fs)); FALL.setMatrixAt(i, tm); }
     FALL.instanceMatrix.needsUpdate = true; }
