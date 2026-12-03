@@ -1395,14 +1395,14 @@ const RAIN_N = 2400, rainPos = new Float32Array(RAIN_N * 6), rainD = [];
 for (let i = 0; i < RAIN_N; i++) rainD.push([(rnd() - .5) * 120, rnd() * 55, (rnd() - .5) * 120]);
 const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: "#c9d5df", transparent: true, opacity: .6 })); rain.frustumCulled = false; scene.add(rain);
-const SNOW_N = 2600, snowPos = new Float32Array(SNOW_N * 3), snowD = [];
+const SNOW_N = 800, snowPos = new Float32Array(SNOW_N * 3), snowD = [];
 for (let i = 0; i < SNOW_N; i++) snowD.push([(rnd() - .5) * 120, rnd() * 50, (rnd() - .5) * 120, rnd() * 6]);
 const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
 const flake = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d"); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.5, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
 const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: .5, map: flake, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; scene.add(snowPts);
 // 봄 벚꽃잎 · 가을 낙엽 (빙글빙글 돌며 날림)
-const FALL_N = 2400, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
+const FALL_N = 700, FALL = new THREE.InstancedMesh(new THREE.CircleGeometry(.13, 5), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), FALL_N), fallD = [];
 for (let i = 0; i < FALL_N; i++) fallD.push({ x: (rnd() - .5) * 90, y: rnd() * 34, z: (rnd() - .5) * 90, a: rnd() * 6, b: rnd() * 6, sp: .6 + rnd() * .8, w: .5 + rnd() });
 FALL.frustumCulled = false; FALL.visible = false; scene.add(FALL);
 const FALL_COL = { spring: ["#ffb7cf", "#ff9fbf", "#ffc9da", "#f78fb3"], autumn: ["#e07b2e", "#c9472f", "#e9b23a", "#a8553a", "#d9952f"] };
