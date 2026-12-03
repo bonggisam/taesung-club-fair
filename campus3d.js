@@ -1487,7 +1487,7 @@ function updateSky(t, dt) {
     rainPos[j] = x; rainPos[j + 1] = y; rainPos[j + 2] = z; rainPos[j + 3] = x + .12; rainPos[j + 4] = y - 1.1; rainPos[j + 5] = z + .08; } rainGeo.attributes.position.needsUpdate = true; }
   if (snowPts.visible) { for (let i = 0; i < SNOW_N; i++) { const d = snowD[i]; d[1] -= 2.4 * dt; if (d[1] < 0) d[1] += 50; const j = i * 3;
     snowPos[j] = T.x + d[0] + Math.sin(t * .8 + d[3]) * .8; snowPos[j + 1] = T.y - 6 + d[1]; snowPos[j + 2] = T.z + d[2] + Math.cos(t * .6 + d[3]) * .6; } snowGeo.attributes.position.needsUpdate = true; }
-  if (FALL.visible) { const leaf = fallKind === "autumn", fs = leaf ? 3.4 : 1.1, sp = leaf ? 1.5 : 1.1;
+  if (FALL.visible) { const leaf = fallKind === "autumn", fs = leaf ? 1.4 : 1.1, sp = leaf ? 1.5 : 1.1;
     for (let i = 0; i < FALL_N; i++) { const d = fallD[i]; d.y -= d.sp * sp * dt; if (d.y < 0) d.y += 34; d.a += dt * d.w * 2.2; d.b += dt * d.w * 1.4;
       tm.compose(tp.set(T.x + d.x + Math.sin(t * .7 + d.a) * 1.4, T.y - 4 + d.y, T.z + d.z + Math.cos(t * .5 + d.b) * 1.1), tq.setFromEuler(eul.set(d.a, d.b, d.a * .5)), ts.set(fs, leaf ? fs * .7 : fs * .8, fs)); FALL.setMatrixAt(i, tm); }
     FALL.instanceMatrix.needsUpdate = true; }
