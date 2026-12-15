@@ -830,7 +830,8 @@ renderer.domElement.addEventListener("pointerup", e => {
   if (h.code) return openSheet(h.code, h.bf);
   const isFocused = focus && focus.b === h.b && focus.f === h.f;
   if (h.tile && h.tile.kind === "club" && (isFocused || h.face === 4)) { if (!isFocused) setFocus(h.b, h.f); return openSheet(h.tile.code, `${h.b}|${h.f}`); }
-  if (h.tile && h.tile.kind === "photo") return toast("인생네컷 포토존 · 발표회 기념사진을 찍는 곳이에요");
+  if (h.tile && h.tile.kind === "photo") return toast("인생네컷 포토부스 · 스탬프 2개 이상이면 무료 촬영!");
+  if (h.tile && h.tile.kind === "entrance") return toast("중앙현관 응모함 · 스탬프 6개 이상 모은 리플릿을 넣어요");
   if (!isFocused) setFocus(h.b, h.f);
 });
 // 층에 마우스를 올리면 그 층의 동아리 목록을 보여 줌
