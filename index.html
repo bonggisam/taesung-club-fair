@@ -668,7 +668,7 @@ function renderChrome(){
   const codes = campus ? Object.keys(CLUBS) : floorClubs(fl);
   const cats = campus ? Object.keys(CAT) : [...new Set(codes.map(c=>CLUBS[c]?.cat))];
   document.getElementById("legend").innerHTML =
-    `<span id="hint" style="color:var(--ink);font-weight:600"></span>` + cats.map(c=>`<span><i style="background:${CAT[c]}"></i>${c}</span>`).join("") +
+    `<span id="hint" style="color:var(--ink);font-weight:600"></span>` + (campus&&window.Campus3D&&TEACHERS.length?`<span style="color:#9a6400;font-size:11.5px;font-weight:600">👀 선생님 캐릭터 ${TEACHERS.length}명이 교내 곳곳에 숨어 있어요. 찾아보세요!</span>`:"") + cats.map(c=>`<span><i style="background:${CAT[c]}"></i>${c}</span>`).join("") +
     (state.mode==="guide" ? `<span><i class="dot"></i>시간이 정해진 발표·공연</span>` : `<span><b style="background:#2b2a26;color:#fff;border-radius:4px;padding:0 4px;font-size:10px;margin-right:5px">360</b>교실 360°·사진·영상 보기</span>`);
   const where = fl.layout==="hall" ? "구역" : "교실";
   document.getElementById("hint").textContent = campus ? (window.Campus3D ? (matchMedia("(pointer:coarse)").matches ? "한 손가락으로 돌리고 · 두 손가락으로 확대 · 층을 누르면 교실이 보여요" : "끌어서 돌리기 · 오른쪽 버튼 끌기로 옮기기 · 휠로 확대 · 두 번 눌러 다가가기 · 층을 누르면 교실이 보여요") : "옆으로 돌려 보며 · 교실을 누르면 소개, 층 번호를 누르면 층 지도")
