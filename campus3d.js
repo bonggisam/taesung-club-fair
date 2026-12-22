@@ -16,7 +16,7 @@ const LAYOUT = {
   "키움관": { pos: [-27.5, -4], hallH: 2.5, face: [0, -4], stretch: 1.25, back: true, wall: "#f3f1ec", roof: "#c3c8cd" },   // 신관 바로 뒤, 신관과 같은 높은 지면
   "중학교": { pos: [5.5, -32.5], extraTop: 3, face: [5.5, 0], stretch: 4.06, back: true, wall: "#ece9e2", roof: "#9fb4a6" },   // 본관 뒤편
 };
-const HOME_WIDE = { pos: new THREE.Vector3(10, 30, 52), tgt: new THREE.Vector3(-2, -2, -3) };
+const HOME_WIDE = { pos: new THREE.Vector3(10, 30, 52), tgt: new THREE.Vector3(-1, -.6, -5.5) };
 const HOME_NARROW = { pos: new THREE.Vector3(4, 21, 38), tgt: new THREE.Vector3(-5, 0, -7) };   // 휴대폰 세로: 건물 쪽으로 더 다가감
 const home = () => (host.clientWidth && host.clientWidth < 600 ? HOME_NARROW : HOME_WIDE);
 const HOME = HOME_WIDE;
@@ -526,7 +526,7 @@ function drawTop(g, c, f) {
     const x = sx(t.x0), y = sy(t.y1), w = sx(t.x1) - x, h = sy(t.y0) - y;
     g.fillStyle = sel ? shade(tileColor(t), .3) : tileColor(t); g.fillRect(x, y, w, h);
     if (t.kind === "stairs") { g.strokeStyle = "rgba(80,60,30,.3)"; g.lineWidth = 3; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + 6, y + h * i / 6); g.lineTo(x + w - 6, y + h * i / 6); g.stroke(); } }
-    g.strokeStyle = sel ? "#2f6fd6" : "rgba(80,60,30,.55)"; g.lineWidth = sel ? 10 : 4; g.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    g.strokeStyle = sel ? "#14473b" : "rgba(80,60,30,.55)"; g.lineWidth = sel ? 10 : 4; g.strokeRect(x + 2, y + 2, w - 4, h - 4);
     const cx = x + w / 2, cy = y + h / 2;
     g.textAlign = "center"; g.fillStyle = "rgba(43,42,38,.6)";
     if (t.kind === "club") {
@@ -564,7 +564,7 @@ function drawFront(g, c, f, H) {
       g.strokeStyle = "#fff"; g.lineWidth = 5; g.stroke();
     }
     if (club) { g.fillStyle = shade(col, -.12); g.fillRect(x + 8, c.height * .78, w - 16, 8); }
-    if (sel) { g.strokeStyle = "#2f6fd6"; g.lineWidth = 10; g.strokeRect(x + 4, 6, w - 8, c.height - 12); }
+    if (sel) { g.strokeStyle = "#14473b"; g.lineWidth = 10; g.strokeRect(x + 4, 6, w - 8, c.height - 12); }
     if (club && state.mode === "guide" && hasTime(CLUBS[t.code])) { g.fillStyle = "#f08c2e"; g.beginPath(); g.arc(x + w - 16, 18, 9, 0, 7); g.fill(); }
   });
 }
@@ -1141,8 +1141,35 @@ function mergeColored(parent, meshes, frame) {
   if (by.s.length) parent.add(new THREE.Mesh(mergeGeometries(by.s), TEACH_SMOOTH));
 }
 const NECK = 1.72;
+// 얼굴: 화보풍으로 새로 그린 얼굴(실제 얼굴과 무관한 눈·코·입) 그림표(assets/teachers.webp, 한 칸 = 한 분)를 옆선대로 부풀린 머리 앞면에 입힘. 뒷면은 머리색
+const FACE_TEX = new THREE.TextureLoader().load("assets/teachers.webp"); FACE_TEX.colorSpace = THREE.SRGBColorSpace; FACE_TEX.anisotropy = 8;
+const FACE_MAT = new THREE.MeshLambertMaterial({ map: FACE_TEX, alphaTest: .5, emissive: "#ffffff", emissiveMap: FACE_TEX, emissiveIntensity: .16 });
+const HAIR_MAT = TEACH_SMOOTH.clone(); HAIR_MAT.side = THREE.DoubleSide;   // 긴 머리는 목 뒤로도 보임
+function teacherHead(T, idx) {
+  const K = T.k, S = K.s, R = S.length, N = 20, TOP = 1.9, CH = .06, front = [], uv = [], fi = [], back = [], bc = [], bi = [];
+  const hc = new THREE.Color(K.hc).multiplyScalar(.72), sc = new THREE.Color(K.sk).multiplyScalar(.93), cu = idx % 12, cv = Math.floor(idx / 12), long = K.b < CH - .08;
+  const sup = (v, p) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), p)), 1 / p);
+  for (let r = 0; r < R; r++) {
+    const y = TOP + (K.b - TOP) * r / (R - 1), [l, q] = S[r], cx = (l + q) / 2, hw = Math.max(.01, (q - l) / 2);
+    const v = (y - .98) / .94, low = y < .4 ? Math.min(1, (.4 - y) / .5) : 0;
+    const zf = Math.max(.74 * sup(v, 2.4), low ? .44 + .1 * (1 - low) : 0) * (long || y > .2 ? 1 : 1), zb = Math.max(.7 * sup((y - 1.05) / .9, 2.3), long ? .42 : 0);
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N - .5) * Math.PI, sx = Math.sin(a), cz = Math.pow(Math.max(0, Math.cos(a)), .8), x = cx + hw * sx;
+      const nose = K.z * Math.exp(-((x - K.n[0]) ** 2) / .004 - ((y - K.n[1]) ** 2) / .012);
+      front.push(x, y, zf * cz + nose); uv.push((cu + (x + .95) / 1.9) / 12, 1 - (cv + (1.95 - y) / 3.04) / 5);
+      back.push(x, y, -zb * cz); const c = !long && "st".includes(T.h) && y < K.e - .42 ? sc : hc; bc.push(c.r, c.g, c.b);
+      if (r < R - 1 && i < N) { const p = r * (N + 1) + i, d = p + N + 1; fi.push(p, d, p + 1, p + 1, d, d + 1); bi.push(p, p + 1, d, p + 1, d + 1, d); }
+    }
+  }
+  const mk = (pos, ix, attr, name, size, mat) => { const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute(name, new THREE.Float32BufferAttribute(attr, size)); G.setIndex(ix); G.computeVertexNormals();
+    if (mat === FACE_MAT) { const nn = G.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < nn.count; i++) { v.fromBufferAttribute(nn, i); v.z += .9; v.normalize(); nn.setXYZ(i, v.x, v.y, v.z); } }   // 볼·턱 그늘을 부드럽게
+    return new THREE.Mesh(G, mat); };
+  const out = [mk(front, fi, uv, "uv", 2, FACE_MAT), mk(back, bi, bc, "color", 3, long ? HAIR_MAT : TEACH_SMOOTH)];
+  if (T.h === "t") { const pt = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), lam(K.hc)); pt.position.set(0, .55, -.72); pt.scale.set(1, 1.5, .8); out.push(pt); }   // 묶은 머리
+  return out;
+}
 function makeTeacherRaw(T) {
-  const g = new THREE.Group(), SKIN = "#f2d3bb", SKIN2 = "#e3b597", SHOE = "#3a2e28", DARK = "#1b1614";
+  const g = new THREE.Group(), SKIN = T.k.sk, SHOE = "#3a2e28";
   const M = (geo, c, x, y, z, p = g) => { const m = new THREE.Mesh(geo, null); m.userData.c = c; m.position.set(x, y, z); p.add(m); return m; };
   const B = (w, h, d, c, x, y, z, p) => M(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
   // 다리·몸·팔
@@ -1159,73 +1186,8 @@ function makeTeacherRaw(T) {
     B(.27, .74, .3, T.j, 0, -.35, 0, ag); M(new THREE.IcosahedronGeometry(.16, 1), SKIN, .02 * sd, -.82, .02, ag); return ag; });
   // 머리(목에서 돌아가도록 따로)
   const hg = new THREE.Group(); hg.position.y = NECK; g.add(hg);
-  const C = .7, H = T.hc, HS = T.gr ? "#8d8a86" : H, LIP = T.lip || "#a35a50", ps = T.ps || 1, V = T.v || 2;
   B(.32, .18, .3, SKIN, 0, .02, 0, hg);   // 목
-  const FS = { r: [1, 1, 1], o: [.95, 1.04, .98], q: [1.03, .98, 1], p: [1.1, .98, 1.04], n: [.92, 1.12, .97] }[T.f] || [1, 1, 1];
-  const head = M(new THREE.BoxGeometry(1.42, 1.32, 1.3, 5, 5, 5), SKIN, 0, C, 0, hg); head.userData.smooth = true;
-  { const p = head.geometry.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(.8), .55);
-      if ((T.f === "o" || T.f === "n") && v.y < 0) v.x *= 1 + v.y * .3;   // 갸름·긴 얼굴: 턱이 좁아짐
-      if (T.f === "q" && v.y < -.2) v.x *= 1.07;                          // 각진: 턱이 넓음
-      if (T.f === "p" && v.y < 0 && v.z > 0) v.x *= 1.05;                  // 통통: 볼살
-      p.setXYZ(i, v.x, v.y, v.z); } head.geometry.computeVertexNormals(); }
-  head.scale.set(...FS);
-  const W = .72 * FS[0], TOP = C + .62 * FS[1];
-  [-1, 1].forEach(sd => { const e = M(new THREE.SphereGeometry(.17, 8, 6), SKIN, sd * W, C - .04, -.03, hg); e.scale.set(.55, 1, .85); });
-  // 귀걸이
-  if (T.ear) [-1, 1].forEach(sd => { const x = sd * (W + .02), y = C - .22;
-    if (T.ear === "p") M(new THREE.SphereGeometry(.05, 8, 6), "#f6f3ea", x, y, .02, hg);
-    if (T.ear === "r") { const r = M(new THREE.TorusGeometry(.07, .018, 6, 14), "#d4a94a", x, y - .05, .02, hg); r.rotation.y = Math.PI / 2; }
-    if (T.ear === "d") { B(.02, .2, .02, "#d9d4c8", x, y - .1, .02, hg); M(new THREE.SphereGeometry(.04, 6, 4), "#f1efe8", x, y - .22, .02, hg); } });
-  // 머리카락: 숱(V)에 따라 정수리 높이, 앞머리 종류, 옆·뒷머리 길이
-  const capH = .46 + V * .06, cap = M(new THREE.IcosahedronGeometry(.84, 2), H, 0, C + .4 + V * .03, -.13, hg); cap.scale.set(1.03 * FS[0] + V * .015, capH, .98 + V * .015);
-  const FY = C + .52 * FS[1];
-  if (T.fr === "f") B(1.26 * FS[0], .32, .3, H, 0, FY + .02, .5, hg);
-  if (T.fr === "s") { const a = B(.95, .3 + V * .03, .32, H, -ps * .18, FY + .08, .5, hg); a.rotation.z = -ps * .28; B(.4, .2, .28, H, ps * .46, FY + .16, .47, hg); }
-  if (T.fr === "c") [-1, 1].forEach(sd => { const a = B(.62, .32, .28, H, sd * .34, FY + .05, .48, hg); a.rotation.z = sd * .42; });
-  if (T.fr === "u") { const a = B(1.15, .3 + V * .05, .45, H, ps * .05, FY + .28 + V * .02, .32, hg); a.rotation.x = -.45; a.rotation.z = ps * .06; }
-  if (T.fr === "w") { for (let k = -2; k <= 2; k++) { const s2 = B(.13, .36, .1, H, k * .22 * FS[0], FY - .02, .58, hg); s2.rotation.z = k * .06; } B(1.2 * FS[0], .16, .3, H, 0, FY + .16, .5, hg); }   // 시스루 앞머리
-  if (T.fr === "b") { B(1.42 * FS[0], .44, .4, H, 0, FY + .04, .44, hg); [-1, 1].forEach(sd => B(.22, .6, .9, H, sd * (W + .02), C + .2, -.08, hg)); }   // 숱 많은 바가지 머리
-  if (T.fr === "k") [-1, 1].forEach(sd => { const a = B(.62, .5, .3, H, sd * .38, FY - .04, .46, hg); a.rotation.z = sd * .55; B(.2, .7, .85, H, sd * (W + .02), C + .12, -.12, hg); });   // 가운데 가르마 커튼 머리
-  if (T.fr === "x") B(1.1 * FS[0], .14, .28, H, 0, FY + .26, .44, hg);   // 이마가 넓음
-  if (T.h === "s" && T.fr !== "b" && T.fr !== "k") [-1, 1].forEach(sd => B(.14, .44, .72, HS, sd * (W - .02), C + .2, -.12, hg));
-  if (T.h === "s" && V >= 3 && T.fr !== "b") { const t = M(new THREE.IcosahedronGeometry(.42, 1), H, -ps * .1, TOP + .12, .12, hg); t.scale.set(1.3, .5, 1); }   // 정수리 볼륨
-  if (["b", "m", "l"].includes(T.h)) { const drop = { b: .8, m: 1.05, l: 1.4 }[T.h];
-    [-1, 1].forEach(sd => B(.2 + V * .02, drop, .9, H, sd * (W + .03), C + .4 - drop / 2, -.15, hg));
-    B(1.5 * FS[0] + V * .04, drop + .1, .32, H, 0, C + .4 - drop / 2, -.62, hg);
-    if (T.h === "b" && V >= 3) [-1, 1].forEach(sd => { const c2 = M(new THREE.SphereGeometry(.24, 8, 6), H, sd * (W + .05), C - .3, .05, hg); c2.scale.set(.8, .9, 1.4); });   // 볼륨 단발 끝
-    if (T.h !== "b") [-1, 1].forEach(sd => B(.22, drop * .45, .22, H, sd * (W - .08), C + .38 - drop + .1, .14, hg));   // 어깨 앞으로 내려온 머리
-    if (T.h === "m") [-1, 0, 1].forEach(k => M(new THREE.SphereGeometry(.17, 6, 5), H, k * .5, C + .4 - drop - .02, -.55 + Math.abs(k) * .3, hg)); }   // 끝이 뻗친 중간 머리
-  if (T.h === "t") { [-1, 1].forEach(sd => B(.14, .5, .76, H, sd * (W - .01), C + .17, -.15, hg));
-    M(new THREE.SphereGeometry(.28, 8, 6), H, 0, C + .25, -.78, hg); const pt = M(new THREE.ConeGeometry(.16, .6, 6), H, 0, C - .2, -.86, hg); pt.rotation.x = Math.PI + .25;
-    if (T.fr === "c" || T.fr === "s") [-1, 1].forEach(sd => { const s2 = B(.07, .55, .07, H, sd * (W - .1), C - .08, .4, hg); s2.rotation.z = sd * .1; }); }   // 얼굴 옆 잔머리
-  // 얼굴
-  const FZ0 = .64 * FS[2], ES = T.es || 1, EX = .29 * FS[0];
-  [-1, 1].forEach(sd => { const x = sd * EX;
-    const br = B(.26, .018 + .018 * T.b, .05, shade(H, -.1), x, C + .34 + (ES - 1) * .1, FZ0 + .02, hg); br.rotation.z = sd * .08;   // 눈썹: 바깥쪽이 살짝 올라감(부드러운 표정)
-    if (T.e === "h") M(new THREE.TorusGeometry(.09 * ES, .026, 4, 10, Math.PI), "#1b1614", x, C + .02, FZ0 + .04, hg);   // 웃는 눈(반달)
-    else { const nar = T.e === "n";
-      const w = M(new THREE.SphereGeometry(.13 * ES, 10, 8), "#ffffff", x, C + .02, FZ0 - .01, hg); w.scale.set(1.05, nar ? .55 : 1.05, .35);
-      const ir = M(new THREE.SphereGeometry(.085 * ES, 10, 8), "#2a1d17", x - sd * .01, C + .01, FZ0 + .03, hg); ir.scale.set(1, nar ? .65 : 1.05, .45);
-      M(new THREE.SphereGeometry(.026 * ES, 6, 4), "#ffffff", x + .03, C + .06, FZ0 + .075, hg);
-      M(new THREE.TorusGeometry(.13 * ES, .02, 4, 12, Math.PI), "#1b1614", x, C + .02, FZ0 + .02, hg).scale.set(1.05, nar ? .55 : 1.05, 1);   // 둥근 윗눈꺼풀 선
-      if (T.lip) { const l = B(.07, .025, .03, "#1b1614", x + sd * .14 * ES, C + (nar ? .07 : .13) * ES, FZ0 + .04, hg); l.rotation.z = sd * .5; } }
-    const ch = M(new THREE.SphereGeometry(T.f === "p" ? .16 : .13, 8, 6), T.lip ? "#f2a69e" : "#efb4a8", x * 1.5, C - .2, FZ0 - .05, hg); ch.scale.set(1, .55, .2);
-  });
-  { const n = M(new THREE.ConeGeometry(.075, .2, 4), SKIN2, 0, C - .1, FZ0 + .06, hg); n.rotation.x = Math.PI / 2 + .35; n.rotation.y = Math.PI / 4; }   // 코
-  const MY = C - .25 - (T.f === "n" ? .05 : 0);
-  if (T.m === "s") { const m = M(new THREE.TorusGeometry(.11, .03, 4, 12, Math.PI), LIP, 0, MY, FZ0 + .02, hg); m.rotation.z = Math.PI; }
-  if (T.m === "o") { M(new THREE.CircleGeometry(.14, 14, Math.PI, Math.PI), "#6b2328", 0, MY + .05, FZ0 + .035, hg); B(.22, .05, .02, "#ffffff", 0, MY + .025, FZ0 + .045, hg);
-    M(new THREE.CircleGeometry(.06, 10, Math.PI, Math.PI), "#d9696b", 0, MY - .05, FZ0 + .04, hg); }
-  if (T.m === "c") { B(.2, .04, .03, LIP, 0, MY - .01, FZ0 + .02, hg); B(.12, .02, .03, shade(LIP, -.15), 0, MY + .02, FZ0 + .025, hg); }
-  if (T.g) {   // 안경: 둥근/네모, 얇은/두꺼운 테, 테 색
-    const th = T.gt ? .045 : .026, GC = T.gc || "#2a2a2a";
-    [-1, 1].forEach(sd => { const x = sd * EX;
-      if (T.g === "r") M(new THREE.TorusGeometry(.19, th, 6, 20), GC, x, C + .02, FZ0 + .09, hg);
-      else [[.44, th, 0, .15], [.44, th, 0, -.13], [th, .3, .21, .01], [th, .3, -.21, .01]].forEach(([w, h, dx, dy]) => B(w, h, .035, GC, x + dx, C + .02 + dy, FZ0 + .09, hg));
-      B(.035, .035, .72, GC, sd * (W - .04), C + .06, FZ0 - .28, hg); });
-    B(.16, .035, .035, GC, 0, C + .06, FZ0 + .09, hg);
-  }
+  hg.userData.face = teacherHead(T, Math.max(0, TEACHERS.indexOf(T)));
   return { g, legs, arms, hg };
 }
 const TEACH_SCALE = .3;
@@ -1234,7 +1196,7 @@ function makeTeacher(T) {
   const inPart = (o, parts) => { for (let p = o.parent; p; p = p.parent) if (parts.includes(p)) return true; return false; };
   const stat = []; g.traverse(o => { if (o.isMesh && !inPart(o, [...legs, ...arms, hg])) stat.push(o); }); mergeColored(up, stat, g);
   const part = (src, parent) => { const n = new THREE.Group(); n.position.copy(src.position); n.rotation.copy(src.rotation); const ms = []; src.traverse(o => o.isMesh && ms.push(o)); mergeColored(n, ms, src); parent.add(n); return n; };
-  const L = legs.map(l => part(l, P)), A = arms.map(a => part(a, up)), HD = part(hg, up);
+  const L = legs.map(l => part(l, P)), A = arms.map(a => part(a, up)), HD = part(hg, up); HD.add(...hg.userData.face); HD.scale.setScalar(1.06);
   g.traverse(o => o.geometry?.dispose());
   P.traverse(o => { if (o.isMesh) o.castShadow = true; }); P.scale.setScalar(TEACH_SCALE);
   P.userData = { up, legs: L, arms: A, head: HD };
@@ -1382,7 +1344,7 @@ const WEATHER = {
   clear: { name: "맑음", sky: ["#8fbde3", "#cfe3ee", "#edf1de"], fog: "#e2ebe0", far: 270, hemi: 1.35, sun: 2.2, cloud: "#ffffff", clouds: 5 },
   cloud: { name: "구름", sky: ["#a9b6c1", "#d2d9de", "#e6e8e2"], fog: "#d9ddda", far: 250, hemi: 1.55, sun: 1.0, cloud: "#f3f4f5", clouds: 18 },
   rain: { name: "비", sky: ["#7c8792", "#a9b2b8", "#c8ccca"], fog: "#b7bec0", far: 190, hemi: 1.3, sun: .55, cloud: "#8f989f", clouds: 18 },
-  snow: { name: "눈", sky: ["#b9c4cd", "#dce2e7", "#f0f2f3"], fog: "#e6eaec", far: 210, hemi: 1.6, sun: .8, cloud: "#dfe4e8", clouds: 15 },
+  snow: { name: "눈", sky: ["#a5c4da", "#d3e4ee", "#f1f5f6"], fog: "#e6eff3", far: 230, hemi: 1.75, sun: 1.9, gnd: "#c6d6e6", cloud: "#dfe4e8", clouds: 15 },
 };
 const hemiLight = scene.children.find(o => o.isHemisphereLight);
 
@@ -1453,7 +1415,7 @@ function applySky() {
   const tint = (hex, k = .5) => { tc.set(hex); if (snow) tc.lerp(SNOWC, k); else if (wet) tc.multiplyScalar(.9); return tc; };
   // 하늘 · 안개 · 빛
   { const c = scene.background.image, g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256); W.sky.forEach((s, i) => gr.addColorStop(i / 2, s)); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); scene.background.needsUpdate = true; }
-  scene.fog.color.set(W.fog); scene.fog.far = W.far; hemiLight.intensity = W.hemi; sun.intensity = W.sun;
+  scene.fog.color.set(W.fog); scene.fog.far = W.far; hemiLight.intensity = W.hemi; hemiLight.groundColor.set(W.gnd || "#a7b886"); sun.intensity = W.sun;
   cloudMat.color.set(W.cloud); cloudMat.emissive.set(sky.weather === "rain" ? "#222" : "#666"); CLOUDS.forEach((c, i) => c.visible = i < W.clouds);
   rain.visible = wet; snowPts.visible = snow;
   // 계절 날림: 봄 벚꽃잎 · 가을 낙엽 (비 올 땐 쉼), 여름 무지개 (맑음·구름)
@@ -1478,8 +1440,8 @@ function applySky() {
   HILLS.forEach((m, i) => m.material.color.set(snow ? ["#eef1f3", "#e3e8ec", "#f3f5f6", "#e7ebee", "#eceff1"][i % 5] : S.hill[i % S.hill.length]));
   SKY_UI.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === sky[b.dataset.k]));
 }
-const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${{ spring: "🌸", summer: "🌿", autumn: "🍁", winter: "⛄" }[k]} ${s.name}</button>`).join("")}</div>`
-  + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${{ clear: "☀️", cloud: "☁️", rain: "🌧️", snow: "❄️" }[k]} ${w.name}</button>`).join("")}</div>`);
+const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${s.name}</button>`).join("")}</div>`
+  + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${w.name}</button>`).join("")}</div>`);
 SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; if (b.dataset.k === "season") sky.weather = b.dataset.v === "winter" ? "snow" : sky.weather === "snow" ? "clear" : sky.weather;   // 겨울은 눈이 기본
   try { localStorage.setItem("ts-sky2", JSON.stringify(sky)); } catch {} applySky(); });
 ["pointerdown", "wheel", "touchstart"].forEach(ev => SKY_UI.addEventListener(ev, e => e.stopPropagation()));
