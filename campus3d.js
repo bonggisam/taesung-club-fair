@@ -698,7 +698,7 @@ Object.entries(LAYOUT).forEach(([b, lay]) => {
   levels.push({ roof: true, lg: roofG, baseY: y, cur: y, op: 1, tgtOp: 1, box: roof });
   buildings[b] = { grp, levels, L };
 });
-const courtTag = el("b3-tag", `<i style="background:${CAT["과학·공학"]}"></i>농구장 · 자작차 시승`, { "data-code": "C29", "data-bf": "운동장|1", role: "button", tabindex: "0" });
+const courtTag = el("b3-tag", `<i style="background:${CAT["과학·공학"]}"></i>농구장 태슬라 시승체험 및 드론 체험`, { "data-code": "C29", "data-bf": "운동장|1", role: "button", tabindex: "0" });
 const cto = new CSS2DObject(courtTag); cto.position.set(COURT.basket[0], .9, COURT.basket[1]); scene.add(cto);
 // 기숙사 (정의관과 중학교 다목적실 건물 사이 벽돌 건물)
 {
