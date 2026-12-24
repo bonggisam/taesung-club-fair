@@ -1483,17 +1483,17 @@ function applySky() {
   { const mix = sky.season === "spring" ? [...S.cone, ...S.hill] : sky.season === "autumn" ? [...S.cone, ...S.round, ...S.hill] : S.cone; WOODS.userData.pts.forEach((p, i) => WOODS.setColorAt(i, tint(mix[p[4] * mix.length | 0], .42))); WOODS.instanceColor.needsUpdate = true; }
   HILLS.forEach((m, i) => m.material.color.set(snow ? ["#f8fbfd", "#f1f6fa", "#fafcfd", "#f4f8fb", "#f6f9fc"][i % 5] : S.hill[i % S.hill.length]).lerp(tc.set(S.ground[1]), snow ? 0 : .5));
   HILLS.forEach(m => m.material.emissive.set(snow ? '#4a5056' : '#101408'));
-  SKY_UI.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === sky[b.dataset.k]));
+  SKY_UI.querySelectorAll("button[data-k]").forEach(b => b.classList.toggle("on", b.dataset.v === sky[b.dataset.k]));
 }
-const SKY_UI = el("b3-sky", `<div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${s.name}</button>`).join("")}</div>`
+const SKY_UI = el("b3-sky", `<button class="kart" data-kart>태슬라 타기</button><div role="group" aria-label="계절">${Object.entries(SEA).map(([k, s]) => `<button data-k="season" data-v="${k}">${s.name}</button>`).join("")}</div>`
   + `<div role="group" aria-label="날씨">${Object.entries(WEATHER).map(([k, w]) => `<button data-k="weather" data-v="${k}">${w.name}</button>`).join("")}</div>`);
-SKY_UI.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sky[b.dataset.k] = b.dataset.v; if (b.dataset.k === "season") sky.weather = b.dataset.v === "winter" ? "snow" : sky.weather === "snow" ? "clear" : sky.weather;   // 겨울은 눈이 기본
+SKY_UI.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (!b) return; sky[b.dataset.k] = b.dataset.v; if (b.dataset.k === "season") sky.weather = b.dataset.v === "winter" ? "snow" : sky.weather === "snow" ? "clear" : sky.weather;   // 겨울은 눈이 기본
   try { localStorage.setItem("ts-sky2", JSON.stringify(sky)); } catch {} applySky(); });
 ["pointerdown", "wheel", "touchstart"].forEach(ev => SKY_UI.addEventListener(ev, e => e.stopPropagation()));
 host.appendChild(SKY_UI);
 applySky();
 function updateSky(t, dt) {
-  CLOUDS.forEach((c, i) => { c.visible = i < WEATHER[sky.weather].clouds && c.position.distanceTo(camera.position) > 28; c.position.x += c.userData.v * dt; if (c.position.x > 150) c.position.x = -150; });   // 카메라 가까운 구름은 숨김
+  CLOUDS.forEach((c, i) => { c.visible = !KART.on && i < WEATHER[sky.weather].clouds && c.position.distanceTo(camera.position) > 28; c.position.x += c.userData.v * dt; if (c.position.x > 150) c.position.x = -150; });   // 카메라 가까운 구름은 숨김
   const T = controls.target;
   if (rain.visible) { for (let i = 0; i < RAIN_N; i++) { const d = rainD[i]; d[1] -= 42 * dt; if (d[1] < 0) d[1] += 55; const x = T.x + d[0], y = T.y - 6 + d[1], z = T.z + d[2], j = i * 6;
     rainPos[j] = x; rainPos[j + 1] = y; rainPos[j + 2] = z; rainPos[j + 3] = x + .12; rainPos[j + 4] = y - 1.1; rainPos[j + 5] = z + .08; } rainGeo.attributes.position.needsUpdate = true; }
@@ -1648,12 +1648,210 @@ function updateBusStop(t) {
   });
 }
 
+/* ---------- 운동장 태슬라 레이싱: 평소엔 운동장 옆에 세워 두고, '태슬라 타기'를 누르면 축구장이 경기장으로 바뀜 ---------- */
+const KART = { on: false, state: "", list: [], keys: {}, t: 0, laps: 5, bat: .4, boost: 0, shake: 0, pads: [], root: new THREE.Group(), ready: false };
+const KN = 240, KW = 1.6, KTR = [];   // 코스 표본 수 · 코스 반폭 · 표본(x, z, 방향)
+{
+  const cv = new THREE.CatmullRomCurve3([[-1, 5.3], [4.5, 5.35], [9, 5.1], [11.7, 2.2], [11.4, -2.6], [8.2, -5.3], [5, -3], [1.4, -.7], [-2.2, -2.8], [-5.2, -5.3], [-10, -4.9], [-11.8, -1.6], [-11.5, 2.6], [-8.4, 5.1]].map(([x, z]) => new THREE.Vector3(FX + x, 0, FZ + z)), true, "centripetal");
+  cv.arcLengthDivisions = 800;
+  for (let i = 0; i < KN; i++) { const p = cv.getPointAt(i / KN), d = cv.getTangentAt(i / KN); KTR.push({ x: p.x, z: p.z, h: Math.atan2(d.x, d.z), nx: d.z, nz: -d.x }); }
+  KART.seg = cv.getLength() / KN;
+}
+const KRAMP = { i: 221, w: 1.05, L: 1.15, H: .4 };   // 점프대: 출발선 조금 앞 직선
+const KFX = { n: 48, m: 220, puffs: [], sk: 0 };
+const kmod = i => ((i % KN) + KN) % KN, angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const kartAt = (u, lat = 0) => { const i = Math.floor(u), f = u - i, a = KTR[kmod(i)], b = KTR[kmod(i + 1)]; return { x: a.x + (b.x - a.x) * f + a.nx * lat, z: a.z + (b.z - a.z) * f + a.nz * lat, h: a.h + angD(b.h, a.h) * f }; };
+const KCOL = [["#2f6fd6", "2"], ["#f2b81f", "3"], ["#2f9c5a", "4"], ["#e0413a", "1"]];   // 마지막(빨강 1번)이 내 카트
+KCOL.forEach(([col, no], i) => {
+  const g = new THREE.Group(), body = new THREE.Group(), c = lam(col), dark = lam("#23282d"), met = lam("#aeb6bd"); g.add(body);
+  const sh = new THREE.Shape([[-.66, .17], [-.68, .34], [-.6, .43], [-.34, .43], [.16, .39], [.46, .33], [.66, .25], [.72, .17], [.66, .11], [-.6, .11]].map(p => new THREE.Vector2(...p)));
+  const hg = new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: true, bevelThickness: .07, bevelSize: .025, bevelSegments: 2, curveSegments: 6 }); hg.translate(0, 0, -.25); hg.rotateY(-Math.PI / 2);
+  const hull = new THREE.Mesh(hg, new THREE.MeshPhongMaterial({ color: col, shininess: 90, specular: "#8a8f94" })); hull.castShadow = true; body.add(hull);
+  box(.46, .02, .5, dark, 0, .425, -.08, body, false); box(.36, .2, .07, dark, 0, .48, -.36, body);                                   // 운전석 · 머리받침
+  { const ws = new THREE.Mesh(new THREE.PlaneGeometry(.5, .2), new THREE.MeshPhongMaterial({ color: "#a9c9dc", transparent: true, opacity: .45, side: THREE.DoubleSide, shininess: 120 })); ws.position.set(0, .48, .23); ws.rotation.x = -.75; body.add(ws); }
+  box(.5, .025, .02, new THREE.MeshBasicMaterial({ color: "#f4fbff" }), 0, .235, .735, body, false); box(.56, .035, .02, new THREE.MeshBasicMaterial({ color: "#ff3b30" }), 0, .36, -.715, body, false);   // 앞뒤 가로 등
+  box(.6, .02, .14, dark, 0, .52, -.62, body); [-1, 1].forEach(q => box(.02, .1, .08, dark, q * .22, .47, -.62, body, false));   // 뒷날개
+  const flame = new THREE.Group(); [-.16, .16].forEach(q => { const f = new THREE.Mesh(new THREE.ConeGeometry(.075, .6, 10, 1, true), new THREE.MeshBasicMaterial({ color: "#1fb4ff", transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); f.rotation.x = -Math.PI / 2; f.position.set(q, .22, -1.0); flame.add(f); }); flame.visible = false; body.add(flame);
+  const plate = canvasTex(.6, .6, (q, k) => { q.fillStyle = "#fff"; q.fillRect(0, 0, k.width, k.height); q.fillStyle = "#14231f"; q.font = `800 ${k.height * .8}px "IBM Plex Sans KR"`; q.textAlign = "center"; q.textBaseline = "middle"; q.fillText(no, k.width / 2, k.height * .55); });
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.17, .17), lam("#fff", { map: plate })); pl.rotation.x = -1.32; pl.position.set(0, .378, .42); body.add(pl);
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 6, 14), dark); sw.position.set(0, .45, .14); sw.rotation.x = -.7; body.add(sw);
+  const wg = new THREE.CylinderGeometry(.145, .145, .12, 16); wg.rotateZ(Math.PI / 2);
+  const wheels = [[-.3, .43], [.3, .43], [-.31, -.42], [.31, -.42]].map(([x, z], k) => { const h = new THREE.Group(); h.position.set(x, .145, z); const m = new THREE.Mesh(wg, dark); m.castShadow = true; h.add(m); box(.125, .1, .1, met, 0, 0, 0, m, false); g.add(h); return { h, m, front: k < 2 }; });
+  const kid = makeStudent(i % 2 ? "varsity" : "vest"); scene.remove(kid); body.add(kid);
+  const u = kid.userData; kid.position.set(0, .17 - u.legs[0].position.y * PERSON + .07, -.12); u.legs.forEach(l => l.rotation.x = -1.45); u.arms.forEach(a => a.rotation.x = -1.15);
+  const hel = new THREE.Mesh(new THREE.SphereGeometry(1.22, 16, 10, 0, Math.PI * 2, 0, Math.PI * .64), c), top = new THREE.Box3().setFromObject(protoOf(i % 2 ? "varsity" : "vest")).max.y;
+  hel.position.y = top - 1.12; hel.castShadow = true; kid.add(hel);
+  g.scale.setScalar(1.08); scene.add(g);
+  KART.list.push({ g, body, wheels, kid, flame, y: .05, vy: 0, aim: 0, next: 0, nitro: 0, me: i === 3, base: [7.6, 7.9, 8.2][i] || 0, lat: 0, v: 0, u: 0, steer: 0, park: [20.3, 12.3 + i * 1.2] });
+});
+const KME = KART.list[3];
+{ let b = 110, d = 9; for (let i = 100; i < 185; i++) { const q = Math.abs(angD(KTR[kmod(i + 16)].h, KTR[i].h)) + Math.abs(angD(KTR[i].h, KTR[i - 4].h)); if (q < d) { d = q; b = i; } } KART.pads = [16, b]; }   // 부스터 발판: 출발 직후 · 뒤쪽에서 가장 곧은 곳
+const kGround = (x, z) => { const p = KTR[KRAMP.i], dx = x - p.x, dz = z - p.z, s = dx * Math.sin(p.h) + dz * Math.cos(p.h), l = dx * Math.cos(p.h) - dz * Math.sin(p.h); return s >= 0 && s <= KRAMP.L && Math.abs(l) < KRAMP.w + .1 ? KRAMP.H * s / KRAMP.L : 0; };
+function kFly(k, x, z, dt) {   // 점프대를 타고 떠올랐다가 떨어짐; 공중이면 true
+  const gr = .05 + kGround(x, z), was = k.y; k.vy -= 11 * dt; k.y += k.vy * dt;
+  if (k.y <= gr) { k.y = gr; const land = k.air && k.vy < -1.4; k.vy = gr > .06 ? Math.min(3.1, Math.max(0, (gr - was) / Math.max(dt, .001))) : 0; k.air = false; if (land && k.me) { KART.shake = .5; kSnd.hit(.5); kPuff(x, z, 6); } } else if (k.y > gr + .06) k.air = true;
+  k.body.rotation.x += ((k.air ? -k.vy * .07 : gr > .06 ? -.34 : 0) - k.body.rotation.x) * Math.min(1, dt * 10); return !!k.air; }
+function kPuff(x, z, n = 1) { while (n--) KFX.puffs.push({ x: x + rand(-.2, .2), z: z + rand(-.2, .2), y: .1, t: 0, r: rand(.08, .15) }); if (KFX.puffs.length > KFX.n) KFX.puffs.splice(0, KFX.puffs.length - KFX.n); }
+function kFx(dt) { if (!KFX.smoke) return; for (let i = 0; i < KFX.n; i++) { const p = KFX.puffs[i]; if (p) { p.t += dt; p.y += dt * .5; const q = p.t > .7 ? 0 : p.r * (1 + p.t * 3.2) * (1 - p.t / .7) ** .5; tm.makeScale(q, q, q).setPosition(p.x, p.y, p.z); } else tm.makeScale(0, 0, 0); KFX.smoke.setMatrixAt(i, tm); } KFX.puffs = KFX.puffs.filter(p => p.t < .7); KFX.smoke.instanceMatrix.needsUpdate = true; }
+// 소리: 전기모터 · 바람 · 타이어 (외부 음원 없이 브라우저가 만듦)
+const kSnd = { on: (() => { try { return localStorage.getItem("ts-race-snd") !== "0"; } catch { return true; } })(), c: null,
+  open() { if (!this.on) return; try { if (!this.c) { const C = this.c = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = C.createGain(); out.gain.value = .5; out.connect(C.destination);
+      const os = this.os = C.createOscillator(), o2 = this.o2 = C.createOscillator(), lp = C.createBiquadFilter(); this.mg = C.createGain(); os.type = "sawtooth"; o2.type = "triangle"; lp.frequency.value = 900; this.mg.gain.value = 0; os.connect(lp); o2.connect(lp); lp.connect(this.mg); this.mg.connect(out); os.start(); o2.start();
+      const b = C.createBuffer(1, C.sampleRate, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
+      const nz = (f, q, ty) => { const n = C.createBufferSource(), h = C.createBiquadFilter(), g = C.createGain(); n.buffer = b; n.loop = true; h.type = ty; h.frequency.value = f; h.Q.value = q; g.gain.value = 0; n.connect(h); h.connect(g); g.connect(out); n.start(); return g; }; this.wind = nz(700, .5, "bandpass"); this.tire = nz(1900, 6, "bandpass"); } this.c.resume(); } catch { this.c = null; } },
+  set(v, drift, boost) { if (!this.c || !this.on) return; const t = this.c.currentTime, f = 95 + Math.abs(v) * 48 + (boost ? 130 : 0); this.os.frequency.setTargetAtTime(f, t, .05); this.o2.frequency.setTargetAtTime(f * 2.02, t, .05); this.mg.gain.setTargetAtTime(.05 + Math.abs(v) * .006, t, .08); this.wind.gain.setTargetAtTime(Math.min(.3, v * v * .0022) + (boost ? .16 : 0), t, .1); this.tire.gain.setTargetAtTime(drift ? .3 : 0, t, .04); },
+  beep(f, d = .14, g = .22) { if (!this.c || !this.on) return; const t = this.c.currentTime, o = this.c.createOscillator(), a = this.c.createGain(); o.type = "square"; o.frequency.value = f; a.gain.setValueAtTime(g * .5, t); a.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(a); a.connect(this.out); o.start(t); o.stop(t + d); },
+  hit(g = .4) { if (!this.c || !this.on) return; const t = this.c.currentTime, n = this.c.createBufferSource(), h = this.c.createBiquadFilter(), a = this.c.createGain(); n.buffer = this.nb; h.type = "lowpass"; h.frequency.value = 260; a.gain.setValueAtTime(g * 1.6, t); a.gain.exponentialRampToValueAtTime(.001, t + .22); n.connect(h); h.connect(a); a.connect(this.out); n.start(t); n.stop(t + .24); },
+  hush() { this.c?.state === "running" && this.c.suspend(); } };
+document.addEventListener("visibilitychange", () => { if (document.hidden) kSnd.hush(); else if (KART.on) kSnd.open(); });
+function kartPark() { KART.list.forEach(k => { k.g.position.set(k.park[0], heightAt(...k.park) + .02, k.park[1]); k.g.rotation.y = -Math.PI / 2; k.body.rotation.z = 0; k.wheels.forEach(w => w.h.rotation.y = 0); }); }
+kartPark();
+const kartTag = new CSS2DObject(el("b3-tag", `<i style="background:#e0413a"></i>태슬라 타기`, { "data-kart": "", role: "button", tabindex: "0" })); kartTag.position.set(20.3, 1.2, 14.1); scene.add(kartTag);
+// 경기장(처음 탈 때 한 번만 만듦)
+function kartBuild() {
+  if (KART.ready) return; KART.ready = true; scene.add(KART.root);
+  const tex = canvasTex(28, 15, (g, c) => {
+    const k = c.width / 28, path = lat => { g.beginPath(); KTR.forEach((p, i) => { const x = (p.x + p.nx * lat - FX + 14) * k, y = (p.z + p.nz * lat - FZ + 7.5) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+    g.lineJoin = "round"; path(0); g.strokeStyle = "#ffffff"; g.lineWidth = (KW * 2 + .34) * k; g.stroke();
+    g.strokeStyle = "#d8362f"; g.setLineDash([.55 * k, .55 * k]); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = "#4b5157"; g.lineWidth = KW * 2 * k; g.stroke();
+    g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = .07 * k; g.setLineDash([.6 * k, .7 * k]); g.stroke(); g.setLineDash([]);
+    KART.pads.forEach(i => { const p = KTR[i]; g.save(); g.translate((p.x - FX + 14) * k, (p.z - FZ + 7.5) * k); g.rotate(Math.PI / 2 - p.h); g.fillStyle = "#0b7fae"; g.beginPath(); g.roundRect(-.75 * k, -.62 * k, 1.5 * k, 1.24 * k, .12 * k); g.fill(); g.strokeStyle = "#7fe6ff"; g.lineWidth = .15 * k; for (let a = 0; a < 3; a++) { const x = (-.45 + a * .42) * k; g.beginPath(); g.moveTo(x - .16 * k, -.42 * k); g.lineTo(x + .16 * k, 0); g.lineTo(x - .16 * k, .42 * k); g.stroke(); } g.restore(); });
+    const s = KTR[0], q = KW * 2 / 8; g.save(); g.translate((s.x - FX + 14) * k, (s.z - FZ + 7.5) * k); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? "#111" : "#fff"; g.fillRect((j - 1) * q * k, (i * q - KW) * k, q * k + 1, q * k + 1); } g.restore();
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), lam("#fff", { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.position.set(FX, .04, FZ); m.receiveShadow = true; KART.root.add(m);
+  // 고깔
+  const pts = []; for (let i = 0; i < KN; i += 8) [-1, 1].forEach(s => { const p = KTR[i], x = p.x + p.nx * s * 2, z = p.z + p.nz * s * 2; if (Math.abs(x - FX) < 13.7 && Math.abs(z - FZ) < 7.3 && KTR.every(q => Math.hypot(q.x - x, q.z - z) > 1.9)) pts.push([x, z]); });
+  const cone = new THREE.ConeGeometry(.11, .32, 10); cone.translate(0, .19, 0); const ci = new THREE.InstancedMesh(cone, lam("#f0692b"), pts.length); pts.forEach(([x, z], i) => { tm.makeTranslation(x, .02, z); ci.setMatrixAt(i, tm); }); ci.castShadow = true; KART.root.add(ci);
+  // 점프대
+  { const p = KTR[KRAMP.i], w = KRAMP.w, L = KRAMP.L, H = KRAMP.H, g = new THREE.BufferGeometry(), v = [[-w, 0, 0], [w, 0, 0], [w, H, L], [-w, H, L], [-w, 0, L], [w, 0, L]], f = [0, 3, 2, 0, 2, 1, 3, 4, 5, 3, 5, 2, 0, 4, 3, 1, 2, 5];
+    g.setAttribute("position", new THREE.Float32BufferAttribute(f.flatMap(n => v[n]), 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(f.flatMap(n => [(v[n][0] + w) / 2 / w, v[n][2] / L]), 2)); g.computeVertexNormals();
+    const t = canvasTex(2.4, 1.4, (c, o) => { c.fillStyle = "#f2b81f"; c.fillRect(0, 0, o.width, o.height); c.fillStyle = "#1d2327"; for (let a = -4; a < 8; a++) { c.beginPath(); c.moveTo(a * 44, o.height); c.lineTo(a * 44 + 22, o.height); c.lineTo(a * 44 + 22 + o.height, 0); c.lineTo(a * 44 + o.height, 0); c.fill(); } });
+    const m = new THREE.Mesh(g, lam("#fff", { map: t, side: THREE.DoubleSide })); m.position.set(p.x, .045, p.z); m.rotation.y = p.h; m.castShadow = true; KART.root.add(m); }
+  KFX.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), lam("#eef2f4", { transparent: true, opacity: .55, depthWrite: false }), KFX.n); KFX.skid = new THREE.InstancedMesh(new THREE.PlaneGeometry(.09, .26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#15181b", transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 }), KFX.m);
+  [KFX.smoke, KFX.skid].forEach(m => { m.frustumCulled = false; for (let a = 0; a < m.count; a++) m.setMatrixAt(a, tm.makeScale(0, 0, 0)); KART.root.add(m); });
+  // 출발 문
+  const s = KTR[0], pm = lam("#14473b"); [-1, 1].forEach(d => box(.12, 2.3, .12, pm, s.x, 1.15, s.z + d * 1.95, KART.root));
+  const bt = canvasTex(3.7, .55, (g, c) => { g.fillStyle = "#14473b"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = `800 ${c.height * .62}px "IBM Plex Sans KR"`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("태슬라 그랑프리", c.width / 2, c.height * .54); });
+  const tm3 = lam("#fff", { map: bt }); KART.root.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(.1, .55, 4), [tm3, tm3, pm, pm, pm, pm]), { castShadow: true })); KART.root.children.at(-1).position.set(s.x, 2.1, s.z);
+}
+// 화면
+const KUI = el("b3-race", `<div class="rush"></div><div class="hud" aria-live="off"><b data-r="rank"></b><span data-r="lap"></span><span data-r="time"></span></div><div class="top"><button data-k="snd" aria-pressed="true">소리 켬</button><button data-k="quit">나가기</button></div><div class="big" role="status"></div><div class="pop"></div><div class="note"></div>
+  <div class="dash"><b data-r="spd">0</b><span>km/h</span><div class="bat" role="img" aria-label="부스터 배터리"><i></i></div></div>
+  <div class="pad l"><button data-k="left" aria-label="왼쪽">◀</button><button data-k="right" aria-label="오른쪽">▶</button></div><div class="pad r"><button data-k="drift">드리프트</button><button data-k="boost" class="bst">부스터</button></div>
+  <div class="end" hidden><b></b><p></p><div><button data-k="again">다시 타기</button><button data-k="quit">나가기</button></div></div>`);
+KUI.hidden = true; host.appendChild(KUI);
+const kq = s => KUI.querySelector(s), kfmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const kTouch = () => matchMedia("(pointer:coarse)").matches || host.clientWidth < 600;
+const kBest = v => { try { if (v) localStorage.setItem("ts-race", v); return +localStorage.getItem("ts-race") || 0; } catch { return 0; } };
+KUI.addEventListener("pointerdown", e => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k; if (["left", "right", "drift", "boost"].includes(k)) { e.preventDefault(); KART.keys[k] = true; try { b.setPointerCapture(e.pointerId); } catch {} } });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => KUI.addEventListener(ev, e => { const k = e.target.closest?.("button")?.dataset.k; if (k) KART.keys[k] = false; }));
+KUI.addEventListener("contextmenu", e => e.preventDefault());
+KUI.addEventListener("click", e => { e.stopPropagation(); const k = e.target.closest("button")?.dataset.k; if (k === "quit") kartStop(); if (k === "again") kartStart(); if (k === "snd") { kSnd.on = !kSnd.on; try { localStorage.setItem("ts-race-snd", kSnd.on ? "1" : "0"); } catch {} kSnd.on ? kSnd.open() : kSnd.hush(); kSndUi(); } });
+function kSndUi() { const b = kq("[data-k=snd]"); b.textContent = kSnd.on ? "소리 켬" : "소리 끔"; b.setAttribute("aria-pressed", kSnd.on); } kSndUi();
+let popT = 0; const kPop = (t, d = 1) => { const p = kq(".pop"); p.textContent = t; p.classList.remove("go"); void p.offsetWidth; p.classList.add("go"); popT = d; };
+const kCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KKEY = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Space: "boost", ShiftLeft: "drift", ShiftRight: "drift" };
+window.addEventListener("keydown", e => { if (!KART.on || host.hidden || !host.offsetParent) return; if (e.code === "Escape") return kartStop(); const k = KKEY[e.code]; if (!k || (e.code === "Space" && e.target.closest?.("button"))) return; e.preventDefault(); KART.keys[k] = true; });
+window.addEventListener("keyup", e => { const k = KKEY[e.code]; if (k) KART.keys[k] = false; });
+window.addEventListener("blur", () => { KART.keys = {}; });
+host.addEventListener("click", e => { if (e.target.closest("[data-kart]")) { e.stopPropagation(); kartStart(); } });
+host.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button][data-kart]")) { e.preventDefault(); kartStart(); } });
+{ let d = null; renderer.domElement.addEventListener("pointerdown", e => { d = [e.clientX, e.clientY]; });   // 세워 둔 카트를 눌러도 시작
+  renderer.domElement.addEventListener("click", e => { if (KART.on || !d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) return; const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); if (ray.intersectObjects(KART.list.map(k => k.g), true).length) kartStart(); }); }
+const kcam = new THREE.Vector3(), klook = new THREE.Vector3(), kv = new THREE.Vector3();
+function kartStart() {
+  kartBuild(); if (focus) setFocus(null); tween = null; controls.enabled = false; KART.on = true; KART.state = "ready"; KART.t = -3; KART.keys = {}; KART.lost = 0; KART.root.visible = true;
+  Object.assign(KART, { bat: .4, boost: 0, shake: 0, rank: 4, lap: 1, slow: 0 }); KFX.puffs = [];
+  KART.list.forEach((k, i) => { k.u = -6 - i * 5; k.lat = i % 2 ? .7 : -.7; k.aim = k.lat; k.v = 0; k.steer = 0; k.auto = !k.me; k.y = .05; k.vy = 0; k.air = false; k.nitro = 0; k.next = rand(4, 8); k.off = null; const p = kartAt(k.u, k.lat); k.g.position.set(p.x, .05, p.z); k.h = k.d = p.h; k.g.rotation.y = p.h; });
+  host.classList.add("driving"); labels.domElement.style.visibility = "hidden"; tip.classList.remove("on"); KUI.hidden = false; kq(".end").hidden = true; kq(".pop").textContent = ""; KUI.classList.toggle("touch", kTouch()); kSnd.open();
+  kq(".note").textContent = kTouch() ? "저절로 달려요. 꺾을 때 드리프트하면 부스터가 충전돼요" : "↑ 달리기 · ← → 방향 · Shift 드리프트 · Space 부스터 · ↓ 브레이크"; document.activeElement?.blur?.();
+  resize(); kartCam(1, true); host.scrollIntoView?.({ block: "nearest" });
+}
+function kartStop() {
+  KART.on = false; KART.root.visible = false; kSnd.hush(); KART.list.forEach(k => { k.flame.visible = false; k.body.rotation.x = 0; k.y = .05; k.g.visible = true; }); controls.enabled = true; KUI.hidden = true; host.classList.remove("driving"); labels.domElement.style.visibility = ""; kartHide(true); kartPark(); resize();
+  controls.target.copy(KME.g.position); flyTo(home().pos.clone(), home().tgt.clone(), 1);
+}
+function kartHide(show) {   // 경기 중에는 축구하던 학생과 트랙을 뛰던 사람을 잠깐 비켜 둠
+  const f = g => { const p = g.position; g.visible = show || !(p.x > -8.9 && p.x < 19.9 && p.z > -4.35 && p.z < 10.95 && p.y < 1); };
+  SOC.players.forEach(p => f(p.g)); people.forEach(p => p.g && f(p.g)); staff.forEach(p => p.g && f(p.g)); SOC.ball.visible = show;
+}
+const kartNear = (x, z) => { let b = 0, d = 1e9; for (let i = 0; i < KN; i++) { const q = (KTR[i].x - x) ** 2 + (KTR[i].z - z) ** 2; if (q < d) { d = q; b = i; } } return [b, Math.sqrt(d)]; };
+function updateKart(dt) {
+  if (!KART.on) return;
+  kartHide(false); const go = KART.t >= 0, K = KART.keys, me = KME, prev = KART.t, last = me.u > (KART.laps - 1) * KN; KART.t += dt;
+  const big = kq(".big");
+  if (KART.t < 0) { const n = Math.ceil(-KART.t); if (big.textContent !== String(n)) { big.textContent = n; kSnd.beep(440); } } else if (prev < 0) { big.textContent = "출발!"; KART.state = "race"; kSnd.beep(880, .5); if (K.up || K.boost) { KART.boost = .7; kPop("로켓 스타트!"); } } else if (KART.t > 1) big.textContent = "";
+  if (KART.t > 5) kq(".note").textContent = "";
+  KART.list.forEach(k => {
+    let want = 0; const p = k.g.position;
+    if (k.auto) {   // 상대 차
+      if (!go) return;
+      const fi = Math.floor(k.u), a = KTR[kmod(fi)], b = KTR[kmod(fi + 10)], bend = Math.abs(angD(b.h, a.h)), gap = k.u - me.u;
+      let tv = (k.me ? 6 : k.base) * (1 - Math.min(.3, bend * .2)); if (!k.me && KART.state === "race") tv *= gap > 45 ? .82 : gap > 20 ? .92 : gap < -60 ? 1.3 : gap < -20 ? 1.16 : gap < -6 ? 1.05 : last ? 1.03 : 1;
+      if (!k.me && (k.next -= dt) < 0) { if (bend < .5) k.nitro = .9; k.aim = rand(-1, 1); k.next = rand(2.5, 5.5); } if ((k.nitro -= dt) > 0) tv *= 1.22;
+      KART.list.forEach(o => { const f = (o.u - k.u) * KART.seg; if (o !== k && f > 0 && f < 2.2 && Math.abs(o.lat - k.lat) < .75) { k.aim = o.lat > 0 ? o.lat - 1.1 : o.lat + 1.1; if (f < 1.3) tv = Math.min(tv, o.v * .98); } });
+      k.lat += THREE.MathUtils.clamp(THREE.MathUtils.clamp(k.aim, -1.05, 1.05) - k.lat, -1.5 * dt, 1.5 * dt);
+      k.v += (tv - k.v) * Math.min(1, dt * 1.9); k.u += k.v * dt / KART.seg; const q = kartAt(k.u, k.lat); want = THREE.MathUtils.clamp(angD(b.h, a.h) * .8, -1, 1);
+      if (k.off) { k.off.multiplyScalar(Math.exp(-dt * 4)); q.x += k.off.x; q.z += k.off.z; }
+      const air = kFly(k, q.x, q.z, dt); k.h += angD(q.h + (air ? 0 : want * .16), k.h) * Math.min(1, dt * 12); p.set(q.x, k.y, q.z); k.flame.visible = k.nitro > 0;
+    } else if (go) {   // 내 차
+      want = (K.left ? 1 : 0) - (K.right ? 1 : 0);
+      const [ni, nd] = kartNear(p.x, p.z), off = nd > KW + .15 && !k.air, gas = K.up || KUI.classList.contains("touch"), slide = K.drift && want && k.v > 3 && !k.air;
+      if (K.boost && KART.bat > .02 && !off) { if (KART.boost <= 0) { kPop("부스터!"); KART.shake = .25; } KART.boost = Math.max(KART.boost, .1); KART.bat = Math.max(0, KART.bat - dt * .62); }
+      KART.boost = Math.max(0, KART.boost - dt); const bst = KART.boost > 0;
+      let draft = false; KART.list.forEach(o => { if (o === k) return; const dx = o.g.position.x - p.x, dz = o.g.position.z - p.z, f = dx * Math.sin(k.h) + dz * Math.cos(k.h), l = Math.abs(dx * Math.cos(k.h) - dz * Math.sin(k.h)); if (f > .8 && f < 3.4 && l < .55) draft = true; });
+      const max = off ? 3 : (bst ? 10.8 : slide ? 7.2 : 8.2) + (draft ? .7 : 0);
+      if (K.down) k.v -= (k.v > 0 ? 12 : 3) * dt; else if (K.drift && !want && k.v > 4) k.v -= 6 * dt; else if ((gas || bst) && k.v < max) k.v += (k.v < 0 ? 12 : bst ? 13 : 6.6 * (1 - Math.max(0, k.v) / 10)) * dt; else k.v -= Math.sign(k.v) * Math.min(Math.abs(k.v), 2.6 * dt);
+      if (k.v > max) k.v -= (k.v - max) * Math.min(1, dt * (off ? 5 : 2.6)); k.v = Math.max(-1.8, k.v);
+      if (!k.air) k.h += k.steer * (slide ? 3.5 : 2.75) * THREE.MathUtils.clamp(k.v / 2.6, -1, 1) * dt;
+      k.d += angD(k.h, k.d) * Math.min(1, dt * (k.air ? 0 : slide ? 3.6 : 11));   // 차 머리와 실제 진행 방향이 어긋나며 미끄러짐
+      const skew = Math.abs(angD(k.h, k.d)); k.slide = slide && skew > .12;
+      if (k.slide) { KART.bat = Math.min(1, KART.bat + dt * .5); if (Math.random() < dt * 40) kPuff(p.x - Math.sin(k.h) * .55, p.z - Math.cos(k.h) * .55); [-1, 1].forEach(s => { tm.makeRotationY(k.d).setPosition(p.x - Math.sin(k.h) * .45 + Math.cos(k.h) * .32 * s, .05, p.z - Math.cos(k.h) * .45 - Math.sin(k.h) * .32 * s); KFX.skid.setMatrixAt(KFX.sk++ % KFX.m, tm); }); KFX.skid.instanceMatrix.needsUpdate = true; } else KART.bat = Math.min(1, KART.bat + dt * (draft ? .16 : .025));
+      p.x += Math.sin(k.d) * k.v * dt; p.z += Math.cos(k.d) * k.v * dt;
+      const cx = THREE.MathUtils.clamp(p.x, FX - 13.3, FX + 13.3), cz = THREE.MathUtils.clamp(p.z, FZ - 6.95, FZ + 6.95); if (cx !== p.x || cz !== p.z) { if (k.v > 4) { KART.shake = .5; kSnd.hit(); } p.x = cx; p.z = cz; k.v *= Math.exp(-dt * 6); }
+      KART.pads.forEach(i => { const q = KTR[i]; if (Math.hypot(q.x - p.x, q.z - p.z) < .72 && KART.boost < .5) { KART.boost = .95; KART.shake = .3; kPop("가속 발판!"); kSnd.beep(660, .2); } });
+      KART.list.forEach(o => { if (o === k || Math.abs(o.y - k.y) > .4) return; const dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz) || .01; if (d < .9) { const q = .9 - d; if (q > .06 && KART.shake < .1) { KART.shake = .32; kSnd.hit(.3); } p.x += dx / d * q * .55; p.z += dz / d * q * .55; (o.off ??= new THREE.Vector3()).x -= dx / d * q * .5; o.off.z -= dz / d * q * .5; k.v *= 1 - dt * .8; } });
+      const cur = kmod(Math.floor(k.u)); let d = ni - cur; d = d > KN / 2 ? d - KN : d < -KN / 2 ? d + KN : d;   // 가까운 코스 지점이 이어질 때만 진행으로 인정(질러가기 방지)
+      if (Math.abs(d) < 24) { k.u = Math.floor(k.u) + d; KART.lost = 0; } else KART.lost += dt;
+      const back = Math.abs(angD(k.h, KTR[ni].h)) > 2 && k.v > 1; if (KART.t > 1) big.textContent = back ? "반대 방향이에요" : "";
+      if (KART.lost > 1.6) { const q = kartAt(k.u); p.x = q.x; p.z = q.z; k.h = k.d = q.h; k.v = 2; KART.lost = 0; }   // 코스를 크게 벗어나면 제자리로
+      const jump = !k.air; if (kFly(k, p.x, p.z, dt) && jump) kPop("점프!"); p.y = k.y; k.flame.visible = bst;
+      const lap = Math.min(KART.laps, Math.max(1, Math.floor(k.u / KN) + 1)); if (lap > KART.lap) { KART.lap = lap; kPop(lap === KART.laps ? "마지막 바퀴!" : `${lap}바퀴째`); kSnd.beep(lap === KART.laps ? 990 : 740, .3); }
+      const rk = kartRank(); if (rk < KART.rank && KART.t > 2 && (KART.slow -= dt) < 0) { kPop(rk === 1 ? "선두로 나섰어요!" : `추월! ${rk}위`); KART.slow = .8; } KART.rank = rk;
+      if (k.u >= KART.laps * KN) kartFinish();
+    }
+    k.steer += (want - k.steer) * Math.min(1, dt * 8);
+    k.g.rotation.y = k.h; k.body.rotation.z = k.steer * Math.min(1, Math.abs(k.v) / 6) * .1;
+    k.wheels.forEach(w => { if (w.front) w.h.rotation.y = k.steer * .42; w.m.rotation.x += k.v * dt / .15; }); if (k.flame.visible) k.flame.scale.set(1, 1, .8 + Math.random() * .6);
+  });
+  if (popT > 0 && (popT -= dt) <= 0) kq(".pop").textContent = ""; kFx(dt); kSnd.set(me.v, !!me.slide && !me.auto, KART.boost > 0);
+  if (KART.state !== "end") { kq("[data-r=rank]").textContent = `${kartRank()}위`; kq("[data-r=lap]").textContent = `${Math.min(KART.laps, Math.max(1, Math.floor(me.u / KN) + 1))} / ${KART.laps}바퀴`; kq("[data-r=time]").textContent = kfmt(Math.max(0, KART.t)); }
+  kq("[data-r=spd]").textContent = Math.round(Math.abs(me.v) * 24); const bi = kq(".bat i"); bi.style.transform = `scaleX(${KART.bat.toFixed(3)})`; bi.parentElement.classList.toggle("full", KART.bat > .95);
+  kq(".rush").style.opacity = kCalm ? 0 : THREE.MathUtils.clamp((me.v - 7.4) / 3.4, 0, 1) * .8;
+}
+const kartRank = () => 1 + KART.list.filter(k => k !== KME && k.u > KME.u).length;
+function kartFinish() {
+  const t = KART.t, r = kartRank(), old = kBest(), rec = !old || t < old; if (rec) kBest(t.toFixed(2));
+  KART.state = "end"; KME.auto = true; KME.lat = KME.aim = 0; KME.slide = false; KART.boost = 0; KME.flame.visible = false; kq(".pop").textContent = ""; kSnd.beep(784, .18); setTimeout(() => KART.on && kSnd.beep(1047, .5), 180); KME.off = new THREE.Vector3(KME.g.position.x - kartAt(KME.u).x, 0, KME.g.position.z - kartAt(KME.u).z);
+  kq(".big").textContent = ""; kq(".end b").textContent = r === 1 ? "1위로 들어왔어요!" : `${r}위로 들어왔어요`; kq(".end p").textContent = `기록 ${kfmt(t)} · ${rec ? "이 기기 최고 기록" : `최고 기록 ${kfmt(old)}`}`; kq(".end").hidden = false;
+}
+function kartCam(dt, snap) {
+  const p = KME.g.position, a = KME.d ?? KME.h, s = Math.sin(a), c = Math.cos(a), nar = host.clientWidth < 600, v = Math.max(0, KME.v), far = (nar ? 3.7 : 3.2) + (KART.boost > 0 ? .5 : 0);
+  kv.set(Math.max(-11.8, p.x - s * far), 1.72 + (p.y - .05) * .5, p.z - c * far); if (kv.z < -4.4 && kv.x > -7.2) kv.y = Math.max(kv.y, 1.9 + (-4.4 - kv.z)); snap ? kcam.copy(kv) : kcam.lerp(kv, 1 - Math.exp(-dt * 7.5));
+  kv.set(p.x + s * 2.8, .5 + (p.y - .05) * .6, p.z + c * 2.8); snap ? klook.copy(kv) : klook.lerp(kv, 1 - Math.exp(-dt * 11));
+  camera.position.copy(kcam); KART.shake = Math.max(0, KART.shake - dt * 1.3); if (!kCalm) { const q = KART.shake * .16 + Math.max(0, v - 8) * .004; camera.position.x += rand(-q, q); camera.position.y += rand(-q, q); }
+  camera.lookAt(klook); if (!kCalm) camera.rotateZ(-KME.steer * Math.min(1, v / 8) * .045);
+  const f = (nar ? 62 : 56) + (kCalm ? 0 : v * 1.5 + (KART.boost > 0 ? 7 : 0)); camera.fov += (f - camera.fov) * (snap ? 1 : Math.min(1, dt * 5)); camera.updateProjectionMatrix(); controls.target.copy(p);
+  KART.list.forEach(k => { if (k !== KME) k.g.visible = k.g.position.distanceTo(camera.position) > 2.15; });   // 카메라 코앞을 지나는 차는 잠깐 숨김
+}
+
 /* ---------- 그리기 ---------- */
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h); labels.setSize(w, h);
   camera.aspect = w / h;
-  camera.fov = w < 600 ? 50 : 38;   // 휴대폰 세로 화면은 더 넓게
+  camera.fov = KART.on ? 58 : w < 600 ? 50 : 38;   // 휴대폰 세로 화면은 더 넓게
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host);
@@ -1662,8 +1860,9 @@ let lastT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
-  if (host.hidden || !host.offsetParent) return;   // 다른 메뉴를 보는 동안은 그리지 않음
-  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateSleds(now / 1000, dt); updateBusStop(now / 1000); updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
+  if (host.hidden || !host.offsetParent) { if (KART.on) { kSnd.hush(); KART.away = true; } return; }
+  if (KART.away) { KART.away = false; kSnd.open(); }   // 다른 메뉴를 보는 동안은 그리지 않음
+  updatePeople(now / 1000, dt); updateStaff(now / 1000, dt); updateCars(dt); updateGames(now / 1000, dt); updateSky(now / 1000, dt); updateSleds(now / 1000, dt); updateBusStop(now / 1000); updateKart(dt); if (!KART.on) updateNav(dt); turbines.forEach(h => h.rotation.y += dt * 1.6);
   if (standee) standee.position.y = standee.userData.base + Math.abs(Math.sin(now / 700)) * .12;   // 통통 튀는 태삼씨
   if (tween) {
     const k = Math.min(1, (now - tween.s) / tween.ms), e = ease(k);
@@ -1683,7 +1882,7 @@ function loop(now) {
       lv.pill.style.opacity = hide ? 0 : 1; lv.pill.style.pointerEvents = hide ? "none" : "auto"; }
     if (lv.roof) lv.lg.children.forEach(o => { if (o.isCSS2DObject) o.element.style.opacity = lv.op < .3 ? 0 : 1; });
   }));
-  controls.update(); clampTarget();
+  if (KART.on) kartCam(dt); else { controls.update(); clampTarget(); }
   renderer.render(scene, camera);
   labels.render(scene, camera);
 }
@@ -1694,7 +1893,7 @@ let firstSize = true;
 new ResizeObserver(() => { if (firstSize && host.clientWidth) { firstSize = false; const h = home(); camera.position.copy(h.pos); controls.target.copy(h.tgt); } }).observe(host);
 window.Campus3D = {
   sync() { resize(); repaint(); },
-  focus: setFocus,
+  focus(...a) { if (KART.on) kartStop(); setFocus(...a); },
 };
 requestAnimationFrame(loop);
 window.dispatchEvent(new Event("campus3d-ready"));

@@ -428,6 +428,35 @@ nav.bottom button[aria-current="page"]{background:#fff;color:var(--ink);box-shad
   .ev{padding:14px 16px;grid-template-columns:62px 1fr auto}.ev .t{font-size:16px}.slot-h{padding:16px 16px 10px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 태슬라 레이싱 */
+.b3-sky button.kart{background:var(--accent-d);color:#fff;font-weight:700;padding:7px 14px;min-height:38px;border-radius:11px;box-shadow:0 4px 14px rgba(14,38,32,.2)}
+.driving>.b3-sky,.driving>.b3-nav,.driving>.b3-bar{display:none}
+.b3-race{position:absolute;inset:0;z-index:4;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none}
+.b3-race[hidden],.b3-race .end[hidden]{display:none}
+.b3-race button{pointer-events:auto;border:0;font:inherit;font-weight:700;cursor:pointer;touch-action:none}
+.b3-race .hud{position:absolute;left:max(14px,calc(50% - 636px));top:14px;display:flex;gap:14px;align-items:baseline;background:rgba(20,35,31,.82);border-radius:11px;padding:8px 14px;font-size:14px;font-variant-numeric:tabular-nums}
+.b3-race .hud b{font-size:22px}
+.b3-race .top{position:absolute;right:max(14px,calc(50% - 636px));top:14px;display:flex;gap:8px}
+.b3-race .top button{background:rgba(255,255,255,.92);color:var(--ink);border-radius:11px;padding:0 16px;min-height:44px;font-size:14px}
+.b3-race .big{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:clamp(34px,8vw,68px);font-weight:800;text-shadow:0 3px 16px rgba(0,0,0,.45)}
+.b3-race .note{color:#fff;opacity:1;background:none;margin:0;padding:0;position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:15px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.b3-race .pad{position:absolute;bottom:14px;display:none;gap:10px}.b3-race .pad.l{left:14px}.b3-race .pad.r{right:14px}
+.b3-race.touch .pad{display:flex}.b3-race.touch .note{bottom:96px}
+.b3-race .pad button{min-width:68px;height:68px;border-radius:18px;background:rgba(255,255,255,.88);color:var(--ink);font-size:22px}.b3-race .pad.r button{font-size:14px;padding:0 12px}
+.b3-race .pad button:active{background:#fff;transform:scale(.96)}
+.b3-race .pad .bst{background:#0b7fae;color:#fff}.b3-race .pad .bst:active{background:#0a6f98}
+.b3-race .pop{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:clamp(22px,4.6vw,38px);font-weight:800;color:#ffe05c;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.b3-race .pop.go{animation:racepop .28s cubic-bezier(.2,1.4,.4,1)}@keyframes racepop{from{transform:scale(1.7);opacity:0}}
+.b3-race .dash{position:absolute;left:max(14px,calc(50% - 636px));bottom:18px;background:rgba(20,35,31,.82);border-radius:11px;padding:8px 14px 11px;min-width:150px;font-variant-numeric:tabular-nums}
+.b3-race .dash b{font-size:30px;line-height:1}.b3-race .dash span{font-size:12.5px;margin-left:5px}
+.b3-race .bat{height:9px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:7px}.b3-race .bat i{display:block;height:100%;background:#45c9f5;transform-origin:left}.b3-race .bat.full i{background:#8dff9e}
+.b3-race .rush{position:absolute;inset:0;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 46%,rgba(255,255,255,.5) 0 .35deg,transparent .35deg 4.1deg,rgba(255,255,255,.35) 4.1deg 4.35deg,transparent 4.35deg 9.7deg);-webkit-mask:radial-gradient(ellipse at 50% 46%,transparent 42%,#000 95%);mask:radial-gradient(ellipse at 50% 46%,transparent 42%,#000 95%)}
+.b3-race.touch .dash{bottom:auto;top:72px;left:14px;padding:6px 12px 9px;min-width:118px}.b3-race.touch .dash b{font-size:22px}
+@media (max-width:600px){.b3-race .hud{gap:9px;padding:8px 11px;font-size:13px}.b3-race .top button{padding:0 11px;font-size:13px}.b3-race .pad{gap:8px}.b3-race .pad.l{left:10px}.b3-race .pad.r{right:10px}.b3-race .pad button{min-width:62px}.b3-race .pad.r button{padding:0 9px;font-size:13.5px}}
+@media (prefers-reduced-motion:reduce){.b3-race .pop.go{animation:none}}
+.b3-race .end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--card);color:var(--ink);border-radius:16px;padding:22px 26px;text-align:center;width:min(320px,86%);box-shadow:0 12px 40px rgba(14,38,32,.3)}
+.b3-race .end b{font-size:22px}.b3-race .end p{margin:6px 0 16px;color:var(--muted);font-size:14px}.b3-race .end div{display:flex;gap:8px;justify-content:center}
+.b3-race .end button{min-height:44px;padding:0 18px;border-radius:11px;background:var(--soft);color:var(--ink)}.b3-race .end button:first-child{background:var(--blue);color:#fff}
 </style>
 </head>
 <body>
@@ -1117,6 +1146,6 @@ let dragMoved=false;(()=>{const s=document.getElementById("mapscroll");let sx=nu
   addEventListener("pointerup",()=>{sx=null;s.classList.remove("dragging");setTimeout(()=>dragMoved=false,0)});})();
 centerMap();
 </script>
-<script type="module" src="campus3d.js?v=80081a39"></script>
+<script type="module" src="campus3d.js?v=9ae86e26"></script>
 </body>
 </html>
